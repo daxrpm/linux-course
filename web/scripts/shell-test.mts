@@ -1,6 +1,7 @@
 // Prueba funcional del shell de la web (determinista, sin navegador).
 import { buildStation } from "../src/lib/vfs";
 import { Shell } from "../src/lib/shell";
+import { station } from "../src/data/levels.generated";
 
 let pass = 0;
 let fail = 0;
@@ -47,6 +48,14 @@ check("rm borra archivo", (run("rm nota.txt"), run("cat nota.txt").includes("No 
 check("uname -a", run("uname -a").includes("Linux"));
 check("wc -l cuenta líneas del log", parseInt(run("wc -l /opt/estacion/logs/acceso.log")) > 100);
 check("comando inexistente da error claro", run("foobar").includes("comando no encontrado"));
+check("variables de entorno", (run("export SECTOR=delta"), run("echo $SECTOR") === "delta"));
+check("comillas simples no expanden variables", run("echo '$SECTOR'") === "$SECTOR");
+check("operadores && y ||", run("cat no-existe && echo fallo || echo recuperado").trim().endsWith("recuperado"));
+check("printf interpreta formato", run("printf 'sector=%s\\n' 7") === "sector=7");
+check("tee escribe y conserva stdout", run("echo telemetria | tee telemetria.txt") === "telemetria" && run("cat telemetria.txt") === "telemetria");
+check("stat describe archivos", run("stat telemetria.txt").includes("archivo regular"));
+check("redirección de entrada <", run("wc < telemetria.txt") === "1 1 10");
+check("contrato: volumen del log de accesos", parseInt(run("wc -l /opt/estacion/logs/acceso.log")) === station.fixtures.accessNoiseLines + station.fixtures.accessAttackLines);
 
 console.log("── autocompletado (TAB) ──");
 check("completa comando 'gr' -> grep", sh.completions("gr").includes("grep"));
@@ -102,6 +111,15 @@ check("verificar-parche exige el parche antes de darlo", !beforePatch.includes("
 run("echo 'blindaje=activo' > ~/parche.conf");
 check("parche.conf escrito con redirección", run("cat ~/parche.conf").includes("blindaje=activo"));
 check("verificar-parche entrega flag 12 con todo limpio", run("sudo /opt/estacion/bin/verificar-parche").includes("VSBX{ESTACION_BLINDADA}"));
+
+console.log("── persistencia de la estación ──");
+const snapshot = sh.snapshot();
+const restored = new Shell(buildStation());
+restored.restore(snapshot);
+check("restaura el directorio actual", restored.cwd === sh.cwd);
+check("restaura archivos creados", restored.exec("cat ~/parche.conf").output.includes("blindaje=activo"));
+check("restaura procesos eliminados", !restored.exec("ps aux").output.includes("minero-x"));
+check("rehidrata ejecutables del mundo base", restored.exec("sudo /opt/estacion/bin/verificar-parche").output.includes("VSBX{ESTACION_BLINDADA}"));
 
 console.log(`\nRESULTADO: ${pass} pasadas, ${fail} fallidas`);
 if (fail > 0) process.exit(1);

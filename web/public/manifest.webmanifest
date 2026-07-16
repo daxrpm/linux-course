@@ -1,0 +1,10 @@
+{
+  "name": "V-Sandbox Mission Control",
+  "short_name": "V-Sandbox",
+  "description": "Curso narrativo de Linux con terminal educativa persistente.",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#020806",
+  "theme_color": "#020806"
+}

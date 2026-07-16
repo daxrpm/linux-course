@@ -1,22 +1,26 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { BookOpenText, Check, TerminalWindow, X } from "./ui-icons";
 import HUDBar from "./HUDBar";
 import MissionConsole from "./MissionConsole";
-import Terminal from "./Terminal";
+import ExternalWorkspace from "./ExternalWorkspace";
 import MissionMap from "./MissionMap";
 import { useMission } from "../store/mission";
 import { getLevelScene } from "../cinematics/scenes";
 
 type Toast = { ok: boolean; key: number } | null;
+const Terminal = lazy(() => import("./Terminal"));
 
 export default function MissionScreen() {
-  const { current, submit, cinematicKey, hasSeen, playCinematic } = useMission();
+  const { current, submit, cinematicKey, hasSeen, playCinematic, mode } = useMission();
   const [mapOpen, setMapOpen] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
-  const linesRef = useRef<any[] | null>(null);
+  const [mobileView, setMobileView] = useState<"mission" | "workspace">("mission");
+  const activeMode = mode ?? "browser";
 
   // Mini-escena del nivel al enfocarlo por primera vez (una sola vez, saltable).
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("cinema") === "off") return;
     if (cinematicKey) return; // no pisar otra cinemática en curso (interludio/final)
     const key = `level-${current}`;
     if (getLevelScene(current) && !hasSeen(key)) playCinematic(key);
@@ -37,12 +41,28 @@ export default function MissionScreen() {
     <div className="relative z-10 flex min-h-[100dvh] flex-col">
       <HUDBar onOpenMap={() => setMapOpen(true)} />
 
-      <main className="mx-auto grid w-full max-w-[1500px] flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:px-6 lg:h-[calc(100dvh-61px)] lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.25fr)]">
-        <div className="min-h-[420px] lg:h-full lg:min-h-0">
-          <MissionConsole onSubmit={handleSubmit} />
+      <div className="mobile-workspace-tabs lg:hidden" role="tablist" aria-label="Vista de trabajo">
+        <button type="button" role="tab" aria-selected={mobileView === "mission"} onClick={() => setMobileView("mission")} className={mobileView === "mission" ? "is-active" : ""}>
+          <BookOpenText size={18} /> Misión
+        </button>
+        <button type="button" role="tab" aria-selected={mobileView === "workspace"} onClick={() => setMobileView("workspace")} className={mobileView === "workspace" ? "is-active" : ""}>
+          <TerminalWindow size={18} /> {activeMode === "browser" ? "Terminal" : "Conexión"}
+        </button>
+      </div>
+
+      <main
+        id="main-content"
+        className={`mission-layout ${activeMode === "external" ? "is-external" : ""}`}
+      >
+        <div className={`${mobileView === "mission" ? "flex" : "hidden"} min-h-0 lg:flex`}>
+          <MissionConsole onSubmit={handleSubmit} mode={activeMode} />
         </div>
-        <div className="min-h-[440px] lg:h-full lg:min-h-0">
-          <Terminal onSubmitFlag={handleSubmit} linesRef={linesRef} />
+        <div className={`${mobileView === "workspace" ? "flex" : "hidden"} min-h-0 lg:flex`}>
+          {activeMode === "browser" ? (
+            <Suspense fallback={<div className="workspace-panel grid h-full place-items-center p-6 text-sm text-inkdim" role="status">Preparando terminal local…</div>}>
+              <Terminal onSubmitFlag={handleSubmit} />
+            </Suspense>
+          ) : <ExternalWorkspace />}
         </div>
       </main>
 
@@ -64,7 +84,7 @@ export default function MissionScreen() {
                   : "border-alert/40 bg-alert/10 text-alert",
               ].join(" ")}
             >
-              <span className="text-lg">{toast.ok ? "✓" : "✗"}</span>
+              {toast.ok ? <Check size={20} weight="bold" /> : <X size={20} weight="bold" />}
               {toast.ok ? "Flag correcta — nivel superado" : "Flag incorrecta. Revisa e intenta de nuevo."}
             </div>
           </motion.div>

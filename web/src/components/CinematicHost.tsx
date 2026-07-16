@@ -10,7 +10,7 @@ import type { Scene } from "../lib/cinema";
  * Se monta una sola vez, por encima de todo (App).
  */
 export default function CinematicHost() {
-  const { cinematicKey, endCinematic, markSeen, setPhase } = useMission();
+  const { cinematicKey, endCinematic, markSeen, setPhase, mode } = useMission();
 
   const resolve = (key: string): { scene: Scene; doneLabel?: string; onEnd: () => void } | null => {
     if (key === "intro") {
@@ -53,7 +53,7 @@ export default function CinematicHost() {
       if (!scene) return null;
       return {
         scene,
-        doneLabel: "a la terminal ▸",
+        doneLabel: mode === "external" ? "continuar misión ▸" : "a la terminal ▸",
         onEnd: () => {
           markSeen(key);
           endCinematic();

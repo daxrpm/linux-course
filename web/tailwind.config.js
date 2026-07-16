@@ -5,21 +5,24 @@ export default {
     extend: {
       colors: {
         // Paleta "Estación": verde de reactor + teal, sobre negro espacial.
-        void: "#04080a",
-        deep: "#06110d",
+        void: "#020806",
+        deep: "#06100c",
         panel: "#0a1410",
-        panel2: "#0f1d17",
-        edge: "#1b2c22",
-        edge2: "#2a4234",
-        ink: "#c2d8ca",
-        inkdim: "#6f8a7b",
-        inkbright: "#eafaf0",
+        panel2: "#101c16",
+        edge: "#20352a",
+        edge2: "#315142",
+        ink: "#c8dacf",
+        inkdim: "#82998b",
+        inkbright: "#f0fbf4",
         // acento primario (verde GitHub, alineado con my-web)
-        green: { DEFAULT: "#3fb950", soft: "#56d364", deep: "#1f6f3a" },
+        green: { DEFAULT: "#48d56c", soft: "#8cf3a7", deep: "#1f7a3d" },
         // acento secundario (teal tenue)
-        azure: { DEFAULT: "#2dd4bf", soft: "#7ee7d8", deep: "#127d70" },
-        phosphor: { DEFAULT: "#56d364", soft: "#9dffc8" },
-        alert: { DEFAULT: "#ff5c72", soft: "#ff97a6" },
+        azure: { DEFAULT: "#3fd4c3", soft: "#8ef1e5", deep: "#167f74" },
+        teal: { DEFAULT: "#3fd4c3", soft: "#8ef1e5", deep: "#167f74" },
+        phosphor: { DEFAULT: "#48d56c", soft: "#9dffc8" },
+        success: { DEFAULT: "#65df87", soft: "#adf7c0" },
+        warning: { DEFAULT: "#f3b85b", soft: "#ffd99b" },
+        alert: { DEFAULT: "#ff677c", soft: "#ff9cab" },
       },
       fontFamily: {
         mono: ['"JetBrains Mono"', '"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],

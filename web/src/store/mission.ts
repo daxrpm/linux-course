@@ -3,16 +3,28 @@ import { persist } from "zustand/middleware";
 import { levels } from "../data/levels.generated";
 
 export type Phase = "boot" | "landing" | "mission" | "victory";
+export type PlayMode = "browser" | "external";
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 interface MissionState {
   phase: Phase;
+  mode: PlayMode | null;
   current: number; // id del nivel enfocado
   completed: number[]; // ids completados
   hintsUsed: Record<number, number>;
   lastSubmitOk: boolean | null; // para animar feedback
   cinematicKey: string | null; // cinemática que se está reproduciendo ahora (overlay)
   seenCinematics: string[]; // claves ya vistas (se ven una vez)
+  terminalFontSize: number;
+  effectsEnabled: boolean;
+  saveStatus: SaveStatus;
+  lastSavedAt: number | null;
   setPhase: (p: Phase) => void;
+  setMode: (mode: PlayMode) => void;
+  setTerminalFontSize: (size: number) => void;
+  setEffectsEnabled: (enabled: boolean) => void;
+  setSaveStatus: (status: SaveStatus, at?: number) => void;
+  restoreProgress: (progress: Partial<Pick<MissionState, "phase" | "mode" | "current" | "completed" | "hintsUsed" | "seenCinematics" | "terminalFontSize" | "effectsEnabled">>) => void;
   goTo: (id: number) => void;
   useHint: (id: number) => void;
   submit: (id: number, value: string) => boolean;
@@ -38,14 +50,29 @@ export const useMission = create<MissionState>()(
   persist(
     (set, get) => ({
       phase: initialPhase(),
+      mode: null,
       current: 0,
       completed: [],
       hintsUsed: {},
       lastSubmitOk: null,
       cinematicKey: null,
       seenCinematics: [],
+      terminalFontSize: 14,
+      effectsEnabled: true,
+      saveStatus: "idle",
+      lastSavedAt: null,
 
       setPhase: (p) => set({ phase: p }),
+      setMode: (mode) => set({ mode }),
+      setTerminalFontSize: (size) => set({ terminalFontSize: Math.min(20, Math.max(12, size)) }),
+      setEffectsEnabled: (effectsEnabled) => set({ effectsEnabled }),
+      setSaveStatus: (saveStatus, at) => set({ saveStatus, ...(at ? { lastSavedAt: at } : {}) }),
+      restoreProgress: (progress) => set({
+        ...progress,
+        current: Math.min(TOTAL - 1, Math.max(0, progress.current ?? get().current)),
+        cinematicKey: null,
+        lastSubmitOk: null,
+      }),
       goTo: (id) => set({ current: id }),
       clearFeedback: () => set({ lastSubmitOk: null }),
 
@@ -97,21 +124,36 @@ export const useMission = create<MissionState>()(
       reset: () =>
         set({
           phase: "landing",
+          mode: null,
           current: 0,
           completed: [],
           hintsUsed: {},
           lastSubmitOk: null,
           cinematicKey: null,
           seenCinematics: [],
+          saveStatus: "idle",
+          lastSavedAt: null,
         }),
     }),
     {
       name: "vsandbox-mission",
+      version: 2,
+      migrate: (persisted: any) => ({
+        ...persisted,
+        mode: persisted?.mode ?? null,
+        terminalFontSize: persisted?.terminalFontSize ?? 14,
+        effectsEnabled: persisted?.effectsEnabled ?? true,
+      }),
       partialize: (s) => ({
+        phase: s.phase,
+        mode: s.mode,
         current: s.current,
         completed: s.completed,
         hintsUsed: s.hintsUsed,
         seenCinematics: s.seenCinematics,
+        terminalFontSize: s.terminalFontSize,
+        effectsEnabled: s.effectsEnabled,
+        lastSavedAt: s.lastSavedAt,
       }),
     },
   ),

@@ -1,96 +1,146 @@
 import { motion } from "framer-motion";
+import {
+  ArrowRight,
+  BookOpenText,
+  CheckCircle,
+  DesktopTower,
+  ShieldCheck,
+  TerminalWindow,
+} from "./ui-icons";
 import { levels } from "../data/levels.generated";
-import { useMission } from "../store/mission";
+import { PlayMode, useMission } from "../store/mission";
 import { TuxArt } from "./TuxStory";
 
 export default function Landing() {
-  const { setPhase, completed, goTo, playCinematic } = useMission();
-  const started = completed.length > 0;
+  const { setPhase, completed, goTo, playCinematic, mode, setMode, current } = useMission();
+  const started = completed.length > 0 || current > 0;
   const pct = Math.round((completed.length / levels.length) * 100);
+  const currentLevel = levels.find((level) => level.id === current) ?? levels[0];
 
-  // Al empezar, la intro cinemática (una vez). Si ya se vio, entra directo.
-  const begin = () => {
+  const begin = (selectedMode: PlayMode) => {
+    setMode(selectedMode);
     if (!started) goTo(0);
     if (!playCinematic("intro")) setPhase("mission");
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col">
-      <div className="flex items-center justify-between px-5 py-5 sm:px-10">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 place-items-center rounded-md border border-green/40 bg-green/10 font-mono text-xs font-bold text-green">
-            🐧
-          </span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.28em] text-inkdim">V-Sandbox</span>
+    <main className="landing-page">
+      <header className="landing-nav">
+        <div className="brand-lockup">
+          <span className="brand-mark">V</span>
+          <span><strong>V-SANDBOX</strong><small>Linux field training</small></span>
         </div>
-        <span className="font-mono text-[11px] uppercase tracking-[0.28em] text-inkdim/70">Workshop Linux · OPS-01</span>
-      </div>
+        <div className="landing-meta"><ShieldCheck size={17} /> Estático · local · sin backend</div>
+      </header>
 
-      <div className="grid flex-1 items-center gap-6 px-5 pb-10 sm:px-10 lg:grid-cols-[0.85fr_1.15fr]">
-        {/* Tux */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1, transition: { duration: 0.7 } }}
-          className="hidden justify-center lg:flex"
-        >
-          <TuxArt />
-        </motion.div>
-
-        {/* título + historia */}
-        <div>
-          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="mb-4 flex items-center gap-3">
-            <span className="h-2 w-2 animate-pulseGlow rounded-full bg-green" />
-            <span className="kicker text-green">Tux y la Estación</span>
+      <div className="landing-grid">
+        <section className="landing-copy">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="signal-label">
+            <span /> Operación activa // OPS-01
           </motion.div>
-          <motion.h1
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 0.08 } }}
-            className="mb-6 font-display text-4xl font-bold leading-[1.02] tracking-tight text-inkbright sm:text-6xl"
-          >
-            Recupera la <span className="text-glow-green text-green">estación</span>
-            <br />
-            desde la terminal.
+          <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.06 } }}>
+            Aprende Linux.<br /><em>Recupera la estación.</em>
           </motion.h1>
-
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.15 } }} className="flex flex-wrap items-center gap-3">
-            <button onClick={begin} className="btn-green group text-base">
-              {started ? "Continuar misión" : "Iniciar misión"}{" "}
-              <span className="transition-transform group-hover:translate-x-1">→</span>
-            </button>
-            {started ? (
-              <span className="font-mono text-xs text-inkdim">
-                progreso · <span className="text-phosphor">{pct}%</span>
-              </span>
-            ) : (
-              <span className="font-mono text-xs text-inkdim">
-                dos actos · <span className="text-green">13 niveles</span> · terminal real
-              </span>
-            )}
-          </motion.div>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: 0.25 } }}
-            className="mt-4 max-w-md font-mono text-xs leading-relaxed text-inkdim"
-          >
-            Una historia visual en ASCII: recupera la estación (Acto I) y caza al intruso que dejó atrás (Acto II).
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12 } }} className="landing-lead">
+            Una campaña narrativa de terminal en dos actos: domina los fundamentos, escala a root y caza al intruso que permanece dentro del sistema.
           </motion.p>
-        </div>
+
+          {started && mode && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              onClick={() => begin(mode)}
+              className="resume-card"
+            >
+              <span className="resume-progress">{pct}%</span>
+              <span className="min-w-0 flex-1 text-left">
+                <small>Continuar operación</small>
+                <strong>Acto {currentLevel.act} · Nivel {String(current).padStart(2, "0")} — {currentLevel.title}</strong>
+              </span>
+              <ArrowRight size={20} />
+            </motion.button>
+          )}
+
+          <div className="mode-heading">
+            <span>Elige dónde ejecutarás los comandos</span>
+            <span className="h-px flex-1 bg-edge" />
+          </div>
+
+          <div className="mode-cards">
+            <ModeCard
+              icon={<TerminalWindow size={25} />}
+              eyebrow="Cero instalación"
+              title="Terminal del navegador"
+              description="Shell educativa, archivos y procesos persistentes. Empieza en segundos y continúa incluso sin conexión."
+              features={["Terminal interactiva", "Guardado automático", "Funciona offline"]}
+              action="Entrar al sandbox"
+              recommended
+              onClick={() => begin("browser")}
+            />
+            <ModeCard
+              icon={<DesktopTower size={25} />}
+              eyebrow="Linux real"
+              title="Mi terminal o SSH"
+              description="Vive la historia completa aquí mientras ejecutas los comandos en Docker, Linux o la estación del workshop."
+              features={["Historia completa", "Guía SSH y Docker", "Sin acceso a tu terminal"]}
+              action="Usar terminal externa"
+              onClick={() => begin("external")}
+            />
+          </div>
+        </section>
+
+        <motion.aside initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1, transition: { delay: 0.12 } }} className="landing-visual" aria-label="Estado de la estación">
+          <div className="visual-orbit" aria-hidden="true"><span /><span /><span /></div>
+          <TuxArt />
+          <div className="station-readout">
+            <span><BookOpenText size={16} /> 13 módulos</span>
+            <span><CheckCircle size={16} /> 2 actos</span>
+            <strong>SISTEMA // EN ESPERA</strong>
+          </div>
+        </motion.aside>
       </div>
 
-      <div className="border-t border-edge/60 bg-void/40 px-5 py-3 backdrop-blur-sm sm:px-10">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]">
-          <span className="uppercase tracking-widest text-inkdim/60">Módulos:</span>
-          {levels.map((l) => {
-            const done = completed.includes(l.id);
-            return (
-              <span key={l.id} className="flex items-center gap-1.5">
-                <span className={`h-1.5 w-1.5 rounded-full ${done ? "bg-green" : "bg-edge2"}`} />
-                <span className={done ? "text-ink" : "text-inkdim/70"}>{l.codename}</span>
-              </span>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+      <footer className="landing-footer">
+        <span>V-Sandbox Mission Control</span>
+        <span>React · TypeScript · IndexedDB · Docker</span>
+      </footer>
+    </main>
+  );
+}
+
+function ModeCard({
+  icon,
+  eyebrow,
+  title,
+  description,
+  features,
+  action,
+  recommended = false,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  eyebrow: string;
+  title: string;
+  description: string;
+  features: string[];
+  action: string;
+  recommended?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" onClick={onClick} className={`mode-card ${recommended ? "is-recommended" : ""}`}>
+      <span className="mode-card-top">
+        <span className="mode-icon">{icon}</span>
+        <span className="mode-eyebrow">{eyebrow}</span>
+        {recommended && <span className="recommended-label">Recomendado</span>}
+      </span>
+      <strong className="mode-title">{title}</strong>
+      <span className="mode-description">{description}</span>
+      <span className="mode-features">
+        {features.map((feature) => <span key={feature}><CheckCircle size={15} weight="fill" />{feature}</span>)}
+      </span>
+      <span className="mode-action">{action}<ArrowRight size={18} /></span>
+    </button>
   );
 }

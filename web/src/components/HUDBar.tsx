@@ -1,60 +1,84 @@
+import {
+  DesktopTower,
+  Eye,
+  EyeSlash,
+  FloppyDisk,
+  House,
+  MapTrifold,
+  TerminalWindow,
+} from "./ui-icons";
 import { mission } from "../data/levels.generated";
 import { useMission, levels } from "../store/mission";
 
 export default function HUDBar({ onOpenMap }: { onOpenMap: () => void }) {
-  const { current, completed, goTo, setPhase, isUnlocked } = useMission();
+  const {
+    current,
+    completed,
+    goTo,
+    setPhase,
+    isUnlocked,
+    mode,
+    setMode,
+    saveStatus,
+    effectsEnabled,
+    setEffectsEnabled,
+  } = useMission();
   const pct = Math.round((completed.length / levels.length) * 100);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-edge bg-void/80 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1400px] items-center gap-4 px-4 py-3 sm:px-6">
-        <button onClick={() => setPhase("landing")} className="group flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-md border border-green/40 bg-green/10 font-mono text-xs font-bold text-green">
-            V
+    <header className="app-header">
+      <a href="#main-content" className="skip-link">Saltar al contenido</a>
+      <div className="app-header-inner">
+        <button type="button" onClick={() => setPhase("landing")} className="brand-button" aria-label="Volver al inicio">
+          <span className="brand-mark">V</span>
+          <span className="hidden sm:block">
+            <strong>{mission.codename}</strong>
+            <small>Mission control</small>
           </span>
-          <span className="hidden font-mono text-xs uppercase tracking-widest text-inkdim group-hover:text-ink sm:block">
-            {mission.codename}
-          </span>
+          <House size={16} className="hidden text-inkdim xl:block" />
         </button>
 
-        {/* dots de niveles */}
-        <div className="hidden flex-1 items-center justify-center gap-1.5 md:flex">
-          {levels.map((l) => {
-            const done = completed.includes(l.id);
-            const isCur = l.id === current;
-            const unlocked = isUnlocked(l.id);
+        <div className="level-rail" aria-label={`Progreso: ${completed.length} de ${levels.length} niveles`}>
+          {levels.map((level) => {
+            const done = completed.includes(level.id);
+            const active = level.id === current;
+            const unlocked = isUnlocked(level.id);
             return (
               <button
-                key={l.id}
+                type="button"
+                key={level.id}
                 disabled={!unlocked}
-                onClick={() => goTo(l.id)}
-                title={`Nivel ${l.id}: ${l.codename}`}
-                className="group relative flex items-center"
+                onClick={() => goTo(level.id)}
+                className={`${active ? "is-active" : ""} ${done ? "is-done" : ""}`}
+                aria-label={`Nivel ${level.id}: ${level.title}${done ? ", completado" : ""}`}
+                aria-current={active ? "step" : undefined}
               >
-                <span
-                  className={[
-                    "h-2.5 w-2.5 rounded-full transition-all",
-                    done ? "bg-phosphor" : isCur ? "bg-green ring-4 ring-green/20" : unlocked ? "bg-edge2" : "bg-edge/60",
-                  ].join(" ")}
-                />
-                {l.id < levels.length - 1 && (
-                  <span className={`h-px w-5 ${completed.includes(l.id) ? "bg-phosphor/50" : "bg-edge"}`} />
-                )}
+                <span>{done ? "✓" : String(level.id).padStart(2, "0")}</span>
               </button>
             );
           })}
         </div>
 
-        {/* progreso + acciones */}
-        <div className="ml-auto flex items-center gap-3 md:ml-0">
-          <div className="hidden items-center gap-2 sm:flex">
-            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-edge">
-              <div className="h-full bg-gradient-to-r from-green to-green-soft transition-all duration-500" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="font-mono text-xs text-inkdim">{pct}%</span>
+        <div className="header-actions">
+          <div className="mode-toggle" aria-label="Modo de laboratorio">
+            <button type="button" onClick={() => setMode("browser")} className={mode !== "external" ? "is-active" : ""} aria-pressed={mode !== "external"} title="Terminal del navegador">
+              <TerminalWindow size={17} /><span>Web</span>
+            </button>
+            <button type="button" onClick={() => setMode("external")} className={mode === "external" ? "is-active" : ""} aria-pressed={mode === "external"} title="Terminal externa o SSH">
+              <DesktopTower size={17} /><span>Externa</span>
+            </button>
           </div>
-          <button onClick={onOpenMap} className="btn-ghost px-3 py-1.5 text-xs">
-            Mapa
+
+          <div className={`save-indicator is-${saveStatus}`} aria-live="polite" title="Estado del guardado local">
+            <FloppyDisk size={16} />
+            <span>{saveStatus === "saving" ? "Guardando" : saveStatus === "error" ? "Error" : "Guardado"}</span>
+          </div>
+
+          <button type="button" onClick={() => setEffectsEnabled(!effectsEnabled)} className="header-icon" aria-label={effectsEnabled ? "Reducir efectos visuales" : "Activar efectos visuales"} title={effectsEnabled ? "Reducir efectos" : "Activar efectos"}>
+            {effectsEnabled ? <Eye size={18} /> : <EyeSlash size={18} />}
+          </button>
+          <button type="button" onClick={onOpenMap} className="map-button">
+            <MapTrifold size={18} /><span>Mapa</span><b>{pct}%</b>
           </button>
         </div>
       </div>

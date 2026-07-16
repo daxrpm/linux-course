@@ -2,6 +2,8 @@ import { motion } from "framer-motion";
 import { outroBeats } from "../data/story";
 import { useMission } from "../store/mission";
 import { TuxArt, BeatLine } from "./TuxStory";
+import { CheckCircle } from "./ui-icons";
+import { resetShell } from "../lib/session";
 
 const SKILLS = [
   "Navegar el sistema de archivos",
@@ -56,7 +58,7 @@ export default function Victory() {
           <ul className="space-y-2.5">
             {SKILLS.map((s) => (
               <li key={s} className="flex items-start gap-3 text-sm text-ink">
-                <span className="mt-0.5 text-phosphor">✓</span>
+                <CheckCircle size={17} weight="fill" className="mt-0.5 shrink-0 text-phosphor" />
                 {s}
               </li>
             ))}
@@ -80,7 +82,8 @@ export default function Victory() {
           Revisar niveles
         </button>
         <button
-          onClick={() => {
+          onClick={async () => {
+            await resetShell();
             reset();
             setPhase("landing");
           }}

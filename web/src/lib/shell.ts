@@ -1,9 +1,9 @@
 // shell.ts — mini-intérprete de comandos sobre el VFS de la estación.
 // Soporta lo necesario para resolver los 13 niveles + exploración libre, con pipes.
-import { FileSystem, FSNode, normalize } from "./vfs";
+import { FileSystem, FSNode, normalize, SerializedDirNode } from "./vfs";
 import { b64decode, b64encode } from "./b64";
 import { sha256 } from "./sha256";
-import { levels } from "../data/levels.generated";
+import { levels, station } from "../data/levels.generated";
 
 const flagOf = (id: number) => levels.find((l) => l.id === id)!.flag;
 
@@ -13,24 +13,34 @@ export interface ShellResult {
   cleared?: boolean;
 }
 
-const HOME = "/home/operador";
+const HOME = station.identity.home;
 
 // ── Acto II: procesos y red simulados ────────────────────────────────────────
-interface Proc {
+export interface Proc {
   pid: number;
   user: string;
   cpu: number; // %CPU
   mem: number; // %MEM
   cmd: string;
 }
-const MINER_PID = 6626; // el proceso intruso que el operador debe matar (nivel 7)
+
+export interface ShellSnapshot {
+  version: 1;
+  cwd: string;
+  procs: Proc[];
+  env: Record<string, string>;
+  history: string[];
+  lastStatus: number;
+  fs: SerializedDirNode;
+}
+const MINER_PID = station.threat.minerPid;
 function defaultProcs(): Proc[] {
   return [
     { pid: 1, user: "root", cpu: 0.0, mem: 0.1, cmd: "/sbin/init" },
     { pid: 320, user: "root", cpu: 0.0, mem: 0.4, cmd: "/usr/sbin/sshd -D" },
     { pid: 641, user: "operador", cpu: 0.0, mem: 0.2, cmd: "-bash" },
-    { pid: MINER_PID, user: "operador", cpu: 98.7, mem: 12.3, cmd: "minero-x --stratum 10.13.37.66:4444" },
-    { pid: 6720, user: "operador", cpu: 0.4, mem: 0.6, cmd: "baliza --listen 127.0.0.1:4444" },
+    { pid: MINER_PID, user: "operador", cpu: 98.7, mem: 12.3, cmd: `minero-x --stratum ${station.threat.attackerIp}:${station.threat.beaconPort}` },
+    { pid: station.threat.beaconPid, user: "operador", cpu: 0.4, mem: 0.6, cmd: `baliza --listen 127.0.0.1:${station.threat.beaconPort}` },
   ];
 }
 
@@ -79,8 +89,40 @@ export class Shell {
   fs: FileSystem;
   cwd = HOME;
   procs: Proc[] = defaultProcs();
+  env: Record<string, string> = {
+    USER: "operador",
+    LOGNAME: "operador",
+    HOME,
+    SHELL: "/bin/bash",
+    PATH: "/usr/local/bin:/usr/bin:/bin",
+    LANG: "es_EC.UTF-8",
+  };
+  history: string[] = [];
+  lastStatus = 0;
   constructor(fs: FileSystem) {
     this.fs = fs;
+  }
+
+  snapshot(): ShellSnapshot {
+    return {
+      version: 1,
+      cwd: this.cwd,
+      procs: this.procs.map((proc) => ({ ...proc })),
+      env: { ...this.env },
+      history: [...this.history].slice(-200),
+      lastStatus: this.lastStatus,
+      fs: this.fs.snapshot(),
+    };
+  }
+
+  restore(snapshot: ShellSnapshot): void {
+    if (!snapshot || snapshot.version !== 1) return;
+    this.fs.restore(snapshot.fs);
+    this.cwd = this.fs.get(snapshot.cwd)?.type === "dir" ? snapshot.cwd : HOME;
+    this.procs = snapshot.procs.map((proc) => ({ ...proc }));
+    this.env = { ...this.env, ...snapshot.env };
+    this.history = [...snapshot.history].slice(-200);
+    this.lastStatus = snapshot.lastStatus ?? 0;
   }
 
   // expande comodines (* ?) de un token contra el directorio correspondiente.
@@ -128,6 +170,46 @@ export class Shell {
     const raw = line.trim();
     if (!raw) return { output: "" };
 
+    this.history.push(raw);
+    this.history = this.history.slice(-200);
+
+    // Sustituciones de entorno más habituales. Las variables desconocidas se
+    // conservan para no romper expresiones como awk '{print $NF}'.
+    const expanded = expandVariables(raw, (token, key) => {
+      if (key === "?") return String(this.lastStatus);
+      if (key === "PWD") return this.cwd;
+      return Object.prototype.hasOwnProperty.call(this.env, key) ? this.env[key] : token;
+    });
+
+    // Secuencias básicas de Bash: comando ; comando, && y ||. El parser evita
+    // separar operadores que estén dentro de comillas.
+    const sequence = splitControl(expanded);
+    if (sequence.length > 1) {
+      const output: string[] = [];
+      let previousOk = true;
+      let submit: string | undefined;
+      let cleared = false;
+      for (const part of sequence) {
+        if (part.operator === "&&" && !previousOk) continue;
+        if (part.operator === "||" && previousOk) continue;
+        const result = this.execStatement(part.command);
+        if (result.output) output.push(result.output);
+        if (result.submit) submit = result.submit;
+        if (result.cleared) cleared = true;
+        previousOk = !looksLikeError(result.output);
+      }
+      this.lastStatus = previousOk ? 0 : 1;
+      return { output: output.join("\n"), ...(submit ? { submit } : {}), ...(cleared ? { cleared } : {}) };
+    }
+
+    const result = this.execStatement(expanded);
+    this.lastStatus = looksLikeError(result.output) ? 1 : 0;
+    return result;
+  }
+
+  private execStatement(raw: string): ShellResult {
+    raw = raw.trim();
+
     // comandos que no van en pipe
     const firstTok = tokenize(raw)[0];
     if (firstTok === "clear") return { output: "", cleared: true };
@@ -136,6 +218,14 @@ export class Shell {
 
     // redirección al final:  ... > archivo   |   ... >> archivo
     let work = raw;
+    let initialStdin = "";
+    const inputRedirect = work.match(/\s<\s*(\S+)/);
+    if (inputRedirect) {
+      const source = this.readFileLines(inputRedirect[1]);
+      if ("err" in source) return { output: `bash: ${inputRedirect[1]}: ${source.err}` };
+      initialStdin = source.join("\n");
+      work = work.slice(0, inputRedirect.index) + work.slice((inputRedirect.index ?? 0) + inputRedirect[0].length);
+    }
     let redirect: { append: boolean; path: string } | null = null;
     const rd = work.match(/\s(>>?)\s*(\S+)\s*$/);
     if (rd) {
@@ -144,7 +234,7 @@ export class Shell {
     }
 
     const stages = splitPipes(work);
-    let stdin = "";
+    let stdin = initialStdin;
     let output = "";
     for (let i = 0; i < stages.length; i++) {
       const toks = tokenize(stages[i]);
@@ -170,6 +260,7 @@ export class Shell {
       case "hostname": return "estacion";
       case "id": return "uid=1000(operador) gid=1000(operador) grupos=1000(operador)";
       case "echo": return args.join(" ");
+      case "printf": return this.cmd_printf(args);
       case "ls": return this.cmd_ls(args);
       case "cat": case "bat": case "less": case "more": return this.cmd_cat(args, stdin);
       case "head": return this.cmd_headtail(args, stdin, "head");
@@ -196,6 +287,8 @@ export class Shell {
       case "sed": return this.cmd_sed(args, stdin);
       case "cut": return this.cmd_cut(args, stdin);
       case "tr": return this.cmd_tr(args, stdin);
+      case "tee": return this.cmd_tee(args, stdin);
+      case "nl": return this.cmd_nl(args, stdin);
       case "tree": return this.cmd_tree(args);
       case "mkdir": return this.cmd_mkdir(args);
       case "touch": return this.cmd_touch(args);
@@ -203,15 +296,23 @@ export class Shell {
       case "cp": return this.cmd_cpmv(args, false);
       case "mv": return this.cmd_cpmv(args, true);
       case "uname": return args.includes("-a") ? "Linux estacion 6.1.0-vsbx x86_64 GNU/Linux" : "Linux";
-      case "date": return "mié jul 16 06:00:00 UTC 2026";
-      case "env": case "printenv": return "USER=operador\nHOME=/home/operador\nSHELL=/bin/bash\nPWD=" + this.cwd + "\nPATH=/usr/local/bin:/usr/bin:/bin";
-      case "export": case "unset": case ":": return "";
-      case "which": return args[0] && COMMANDS.includes(args[0]) ? `/usr/bin/${args[0]}` : `which: no se encontró ${args[0] ?? ""}`;
+      case "date": return new Intl.DateTimeFormat("es-EC", { dateStyle: "full", timeStyle: "medium", timeZone: "America/Guayaquil" }).format(new Date());
+      case "uptime": return " 11:15:00 up 2 days,  3:42,  1 user,  load average: 0.08, 0.04, 0.01";
+      case "free": return "               total        usado       libre  compartido  buff/cache  disponible\nMem:          262144       62464      145408        1024       54272      186368\nSwap:              0           0           0";
+      case "df": return "S.ficheros     Tamaño Usados  Disp Uso% Montado en\noverlay           2.0G  128M  1.9G   7% /";
+      case "du": return this.cmd_du(args);
+      case "stat": return this.cmd_stat(args);
+      case "env": return this.cmd_env(args);
+      case "printenv": return args[0] ? this.env[args[0]] ?? "" : this.cmd_env([]);
+      case "export": return this.cmd_export(args);
+      case "unset": args.forEach((key) => delete this.env[key]); return "";
+      case ":": return "";
+      case "which": case "type": return this.cmd_which(cmd, args);
       case "exit": case "logout": return "Sigues en la estación (esto es una simulación). Cierra la pestaña para salir.";
       case "help": return this.cmd_help();
       case "man": return `Sin páginas man en la estación. Prueba: ${args[0] ?? "<cmd>"} --help  ·  o el moderno: tldr ${args[0] ?? ""}`.trim();
       case "tldr": return `tldr ${args[0] ?? ""}: resumen rápido no disponible offline. Usa la guía de la misión.`;
-      case "history": return "(historial no disponible en la simulación)";
+      case "history": return this.history.map((entry, index) => `${String(index + 1).padStart(5)}  ${entry}`).join("\n");
       default:
         if (cmd.startsWith("./") || cmd.startsWith("/") || cmd.startsWith("~")) return this.execFile(cmd);
         return `bash: ${cmd}: comando no encontrado`;
@@ -546,17 +647,17 @@ export class Shell {
       'LISTEN  0      128     0.0.0.0:22           0.0.0.0:*          users:(("sshd",pid=320))',
     ];
     if (baliza)
-      rows.push('LISTEN  0      1       127.0.0.1:4444       0.0.0.0:*          users:(("baliza",pid=6720))');
+      rows.push(`LISTEN  0      1       127.0.0.1:${station.threat.beaconPort}       0.0.0.0:*          users:(("baliza",pid=${station.threat.beaconPid}))`);
     return rows.join("\n");
   }
 
   private cmd_curl(cmd: string, args: string[]): string {
     const target = args.find((a) => !a.startsWith("-")) ?? "";
     const m = target.replace(/^https?:\/\//, "").match(/^(localhost|127\.0\.0\.1)(?::(\d+))?/);
-    if (m && m[2] === "4444") {
+    if (m && m[2] === String(station.threat.beaconPort)) {
       return [
         "── BALIZA V-SANDBOX · canal encubierto ──────────────",
-        "estado: ACTIVA — exfiltrando telemetría a 10.13.37.66",
+        `estado: ACTIVA — exfiltrando telemetría a ${station.threat.attackerIp}`,
         "operador: si estás leyendo esto, encontraste mi puerto.",
         `beacon: ${flagOf(8)}`,
       ].join("\n");
@@ -680,6 +781,92 @@ export class Shell {
     return stdin.split("").map((c) => map.get(c) ?? c).join("");
   }
 
+  private cmd_printf(args: string[]): string {
+    if (!args.length) return "printf: uso: printf FORMATO [ARGUMENTOS]";
+    let format = args[0]
+      .replace(/\\n/g, "\n")
+      .replace(/\\t/g, "\t")
+      .replace(/\\r/g, "\r")
+      .replace(/\\\\/g, "\\");
+    let index = 1;
+    format = format.replace(/%[sd]/g, (spec) => {
+      const value = args[index++] ?? "";
+      return spec === "%d" ? String(parseInt(value, 10) || 0) : value;
+    });
+    return format.replace(/%%/g, "%").replace(/\n$/, "");
+  }
+
+  private cmd_tee(args: string[], stdin: string): string {
+    const append = args.includes("-a") || args.includes("--append");
+    const targets = args.filter((arg) => !arg.startsWith("-"));
+    for (const target of targets) {
+      const abs = normalize(this.cwd, target);
+      const existing = this.fs.get(abs);
+      const previous = append && existing?.type === "file" ? existing.content + "\n" : "";
+      const err = this.fs.writeFile(abs, previous + stdin);
+      if (err) return `tee: ${target}: ${err}`;
+    }
+    return stdin;
+  }
+
+  private cmd_nl(args: string[], stdin: string): string {
+    const files = args.filter((arg) => !arg.startsWith("-"));
+    const source = files.length
+      ? (() => { const result = this.readFileLines(files[0]); return "err" in result ? null : result; })()
+      : this.lines(stdin);
+    if (source === null) return `nl: ${files[0]}: No existe el archivo o el directorio`;
+    return source.map((line, index) => `${String(index + 1).padStart(6)}\t${line}`).join("\n");
+  }
+
+  private cmd_du(args: string[]): string {
+    const targetArg = args.find((arg) => !arg.startsWith("-")) ?? ".";
+    const target = normalize(this.cwd, targetArg);
+    const node = this.fs.get(target);
+    if (!node) return `du: no se puede acceder a '${targetArg}': No existe el archivo o el directorio`;
+    let bytes = 0;
+    this.walk(target, (_path, child) => { bytes += child.type === "file" ? child.content.length : 4096; });
+    const human = args.some((arg) => arg.includes("h"));
+    return `${human ? `${Math.max(1, Math.ceil(bytes / 1024))}K` : Math.ceil(bytes / 1024)}\t${targetArg}`;
+  }
+
+  private cmd_stat(args: string[]): string {
+    const target = args.find((arg) => !arg.startsWith("-"));
+    if (!target) return "stat: falta un operando";
+    const node = this.fs.get(normalize(this.cwd, target));
+    if (!node) return `stat: no se puede efectuar stat sobre '${target}': No existe el archivo o el directorio`;
+    const size = node.type === "file" ? node.content.length : 4096;
+    const mode = node.type === "dir" ? "drwxr-xr-x" : node.exec ? "-rwxr-xr-x" : "-rw-r--r--";
+    const owner = node.type === "file" ? node.owner : "operador";
+    return [
+      `  Fichero: ${target}`,
+      `  Tamaño: ${size}\tBloques: ${Math.ceil(size / 512)}\tTipo: ${node.type === "dir" ? "directorio" : "archivo regular"}`,
+      `Acceso: (${node.type === "dir" ? "0755" : node.exec ? "0755" : "0644"}/${mode})  Uid: (1000/${owner})`,
+      "Modificación: 2026-07-16 06:00:00 -0500",
+    ].join("\n");
+  }
+
+  private cmd_env(args: string[]): string {
+    if (args.length) return `env: '${args[0]}': No existe el archivo o el directorio`;
+    return Object.entries({ ...this.env, PWD: this.cwd }).map(([key, value]) => `${key}=${value}`).join("\n");
+  }
+
+  private cmd_export(args: string[]): string {
+    if (!args.length) return Object.entries(this.env).map(([key, value]) => `declare -x ${key}="${value}"`).join("\n");
+    for (const assignment of args) {
+      const match = assignment.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+      if (match) this.env[match[1]] = match[2];
+    }
+    return "";
+  }
+
+  private cmd_which(command: "which" | "type", args: string[]): string {
+    const target = args[0] ?? "";
+    if (!target || !COMMANDS.includes(target)) {
+      return command === "type" ? `bash: type: ${target}: no encontrado` : `which: no se encontró ${target}`;
+    }
+    return command === "type" ? `${target} es /usr/bin/${target}` : `/usr/bin/${target}`;
+  }
+
   private execFile(token: string): string {
     const abs = normalize(this.cwd, token);
     const node = this.fs.get(abs);
@@ -790,15 +977,15 @@ export class Shell {
       "  navegación : pwd  ls  ls -a  ls -la  cd  tree",
       "  leer       : cat  bat  less  head  tail  (tail -n 5)",
       "  buscar     : grep  grep -r  rg  find  fd",
-      "  procesar   : | (pipe)  sort  uniq -c  wc -l  awk '{print $NF}'  > archivo",
-      "  texto      : sed 's/a/b/'  cut -d' ' -f2  tr 'a-z' 'A-Z'  base64 -d",
+      "  procesar   : |  ;  &&  ||  sort  uniq -c  wc -l  awk '{print $NF}'  > archivo",
+      "  texto      : printf  sed  cut  tr  tee  nl  base64 -d",
       "  procesos   : ps aux  top  kill <PID>  pkill <nombre>",
       "  red        : ss -tlnp  netstat -tlnp  curl <host:puerto>",
       "  forense    : file  tar -xzf  tar -tzf  sha256sum",
       "  archivos   : mkdir  touch  rm  cp  mv  echo texto > archivo",
       "  permisos   : ls -l  chmod +x  ./archivo",
       "  privilegios: sudo -l  sudo <comando>",
-      "  sistema    : whoami  id  uname -a  date  env",
+      "  sistema    : whoami  id  uname -a  date  uptime  free  df  du  stat  env  export",
       "  misión     : mission · mission hint · mission map · mission submit VSBX{...}",
       "  utilidades : clear  help  history  (↑/↓ historial · Ctrl+L limpiar)",
     ].join("\n");
@@ -806,10 +993,11 @@ export class Shell {
 }
 
 export const COMMANDS = [
-  "pwd", "whoami", "id", "hostname", "uname", "date", "env", "printenv", "which", "echo",
+  "pwd", "whoami", "id", "hostname", "uname", "date", "uptime", "free", "df", "du", "stat",
+  "env", "printenv", "export", "unset", "which", "type", "echo", "printf",
   "ls", "cd", "tree", "cat", "bat", "less", "more", "head", "tail",
   "grep", "rg", "find", "fd", "sort", "uniq", "wc", "awk",
-  "sed", "cut", "tr", "base64", "sha256sum", "file", "tar",
+  "sed", "cut", "tr", "tee", "nl", "base64", "sha256sum", "file", "tar",
   "ps", "top", "kill", "pkill", "ss", "netstat", "curl", "wget",
   "chmod", "mkdir", "touch", "rm", "cp", "mv", "sudo",
   "clear", "help", "man", "tldr", "history", "mission", "exit",
@@ -832,4 +1020,76 @@ function expandTrSet(s: string): string[] {
     } else out.push(s[i]);
   }
   return out;
+}
+
+type ControlPart = { operator: "" | ";" | "&&" | "||"; command: string };
+
+function splitControl(input: string): ControlPart[] {
+  const parts: ControlPart[] = [];
+  let command = "";
+  let quote: "'" | '"' | null = null;
+  let nextOperator: ControlPart["operator"] = "";
+
+  const push = () => {
+    if (command.trim()) parts.push({ operator: nextOperator, command: command.trim() });
+    command = "";
+  };
+
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index];
+    if (quote) {
+      command += char;
+      if (char === quote && input[index - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      command += char;
+      continue;
+    }
+    const pair = input.slice(index, index + 2);
+    if (pair === "&&" || pair === "||") {
+      push();
+      nextOperator = pair;
+      index++;
+      continue;
+    }
+    if (char === ";") {
+      push();
+      nextOperator = ";";
+      continue;
+    }
+    command += char;
+  }
+  push();
+  return parts;
+}
+
+function looksLikeError(output: string): boolean {
+  return /(^|\n)(bash:|cd:|ls:|cat:|grep:|find:|chmod:|rm:|cp:|mv:|tar:|stat:|du:|which:|env:)|permiso denegado|no existe|comando no encontrado/i.test(output);
+}
+
+function expandVariables(input: string, resolve: (token: string, key: string) => string): string {
+  let output = "";
+  let quote: "'" | '"' | null = null;
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index];
+    if ((char === "'" || char === '"') && input[index - 1] !== "\\") {
+      quote = quote === char ? null : quote ?? char;
+      output += char;
+      continue;
+    }
+    if (char !== "$" || quote === "'") {
+      output += char;
+      continue;
+    }
+    const match = input.slice(index).match(/^\$(\?|[A-Za-z_][A-Za-z0-9_]*)/);
+    if (!match) {
+      output += char;
+      continue;
+    }
+    output += resolve(match[0], match[1]);
+    index += match[0].length - 1;
+  }
+  return output;
 }

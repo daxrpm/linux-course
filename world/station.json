@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "identity": {
+    "user": "operador",
+    "hostname": "estacion",
+    "home": "/home/operador",
+    "timezone": "America/Guayaquil"
+  },
+  "threat": {
+    "attackerIp": "10.13.37.66",
+    "minerPid": 6626,
+    "beaconPid": 6720,
+    "beaconPort": 4444
+  },
+  "fixtures": {
+    "systemLogLines": 4000,
+    "accessNoiseLines": 260,
+    "accessAttackLines": 90,
+    "timestampDate": "2026-07-16"
+  }
+}

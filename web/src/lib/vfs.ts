@@ -1,7 +1,7 @@
 // vfs.ts — sistema de archivos virtual de la estación V-Sandbox.
 // Replica en el navegador el mundo que plant.sh construye en el contenedor real,
 // para que la terminal simulada se sienta idéntica a la de SSH.
-import { levels } from "../data/levels.generated";
+import { levels, station } from "../data/levels.generated";
 import { b64encode } from "./b64";
 import { sha256 } from "./sha256";
 
@@ -22,6 +22,23 @@ export interface FileNode {
   pack?: Record<string, string>;
 }
 export type FSNode = DirNode | FileNode;
+
+export interface SerializedDirNode {
+  type: "dir";
+  name: string;
+  children: Record<string, SerializedFSNode>;
+}
+
+export interface SerializedFileNode {
+  type: "file";
+  name: string;
+  content: string;
+  exec: boolean;
+  owner: string;
+  pack?: Record<string, string>;
+}
+
+export type SerializedFSNode = SerializedDirNode | SerializedFileNode;
 
 const flagOf = (id: number) => levels.find((l) => l.id === id)!.flag;
 
@@ -123,23 +140,72 @@ export class FileSystem {
     delete parent.children[name];
     return null;
   }
+
+  /** Snapshot puro y serializable. Los programas `run` se restauran desde el mundo base. */
+  snapshot(): SerializedDirNode {
+    const serialize = (node: FSNode): SerializedFSNode => {
+      if (node.type === "file") {
+        return {
+          type: "file",
+          name: node.name,
+          content: node.content,
+          exec: node.exec,
+          owner: node.owner,
+          ...(node.pack ? { pack: { ...node.pack } } : {}),
+        };
+      }
+      return {
+        type: "dir",
+        name: node.name,
+        children: Object.fromEntries(Object.entries(node.children).map(([name, child]) => [name, serialize(child)])),
+      };
+    };
+    return serialize(this.root) as SerializedDirNode;
+  }
+
+  /**
+   * Rehidrata un snapshot sobre la estación recién construida. Si un archivo conocido
+   * tenía comportamiento ejecutable, conserva su función `run`; los archivos creados
+   * por el operador siguen siendo sólo datos.
+   */
+  restore(snapshot: SerializedDirNode): void {
+    const hydrate = (saved: SerializedFSNode, base?: FSNode): FSNode => {
+      if (saved.type === "file") {
+        const baseFile = base?.type === "file" ? base : undefined;
+        return file(saved.name, saved.content, {
+          exec: saved.exec,
+          owner: saved.owner,
+          pack: saved.pack ? { ...saved.pack } : undefined,
+          run: baseFile?.run,
+        });
+      }
+
+      const baseDir = base?.type === "dir" ? base : undefined;
+      const children: FSNode[] = Object.entries(saved.children).map(([name, child]) =>
+        hydrate(child, baseDir?.children[name]),
+      );
+      return dir(saved.name, children);
+    };
+
+    this.root = hydrate(snapshot, this.root) as DirNode;
+  }
 }
 
 // Log de accesos determinista: 10.13.37.66 es la IP que más FALLA.
 function buildAccessLog(): string {
   const noise = ["192.168.0.5", "172.16.4.9", "10.0.0.23", "45.61.7.2", "190.22.8.14", "8.8.4.4"];
-  const attacker = "10.13.37.66";
+  const attacker = station.threat.attackerIp;
   let seed = 1337;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const lines: string[] = [];
-  for (let i = 0; i < 220; i++) {
+  for (let i = 0; i < station.fixtures.accessNoiseLines; i++) {
     const ip = noise[Math.floor(rnd() * noise.length)];
     const est = rnd() < 0.25 ? "EXITO" : "FALLO";
     const mm = String(Math.floor(rnd() * 60)).padStart(2, "0");
     const ss = String(Math.floor(rnd() * 60)).padStart(2, "0");
     lines.push(`2026-07-16T05:${mm}:${ss} sshd ${est} login usuario=admin desde ${ip}`);
   }
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < station.fixtures.accessAttackLines; i++) {
     const mm = String(Math.floor(rnd() * 60)).padStart(2, "0");
     const ss = String(Math.floor(rnd() * 60)).padStart(2, "0");
     lines.push(`2026-07-16T05:${mm}:${ss} sshd FALLO login usuario=root desde ${attacker}`);
@@ -157,10 +223,10 @@ function buildAccessLog(): string {
 // Nivel 9: tarea de cron con el payload del implante escondido en base64.
 function buildCron(): string {
   const payload = [
-    "# implante de persistencia del intruso 10.13.37.66",
+    `# implante de persistencia del intruso ${station.threat.attackerIp}`,
     "# si estas leyendo esto, decodificaste mi refuerzo. bien jugado, operador.",
     `# ${flagOf(9)}`,
-    "nohup minero-x --stratum 10.13.37.66:4444 >/dev/null 2>&1 &",
+    `nohup minero-x --stratum ${station.threat.attackerIp}:${station.threat.beaconPort} >/dev/null 2>&1 &`,
   ].join("\n");
   const b64 = b64encode(payload);
   return [
@@ -217,7 +283,7 @@ function verificarParche(fs: FileSystem): string {
 
 function buildSystemLog(): string {
   const out: string[] = [];
-  for (let i = 1; i <= 48; i++) {
+  for (let i = 1; i <= station.fixtures.systemLogLines; i++) {
     const mm = String(Math.floor(i / 60) % 60).padStart(2, "0");
     const ss = String(i % 60).padStart(2, "0");
     out.push(`2026-07-16T06:${mm}:${ss} sistema INFO ciclo ${i} ok`);
