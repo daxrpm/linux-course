@@ -28,7 +28,7 @@ export default function Landing() {
     <main className="landing-page">
       <header className="landing-nav">
         <div className="brand-lockup">
-          <span className="brand-mark">V</span>
+          
           <span><strong>V-SANDBOX</strong><small>Linux field training</small></span>
         </div>
         <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export default function Landing() {
 
       <footer className="landing-footer">
         <span>V-Sandbox Mission Control · <a href="https://daxrpm.dev/" target="_blank" rel="noreferrer">by Dax</a></span>
-        <span><a href="https://daxrpm.dev/github" target="_blank" rel="noreferrer">GitHub</a> · React · TypeScript · SQLite · Docker</span>
+        <span><a href="https://daxrpm.dev/github" target="_blank" rel="noreferrer">GitHub</a></span>
       </footer>
     </main>
   );
