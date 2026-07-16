@@ -1,0 +1,104 @@
+{
+  "mission": {
+    "codename": "V-SANDBOX",
+    "title": "Operación: Recupera la Estación",
+    "intro": "Eres el nuevo operador de la estación V-Sandbox. El sistema reporta anomalías y el acceso root está bloqueado. Tu misión: diagnostica, investiga y recupera el control total antes de que la estación entre en apagado. Todo desde la terminal.",
+    "flag_prefix": "VSBX"
+  },
+  "levels": [
+    {
+      "id": 0,
+      "codename": "ENLACE",
+      "title": "Enlace establecido",
+      "story": "Acabas de conectarte a la estación por SSH. Estás dentro. Lo primero que hace un buen operador es orientarse: ¿quién soy?, ¿dónde estoy? El sistema te dejó un archivo de bienvenida... pero está oculto.",
+      "objective": "Lista TODOS los archivos de tu carpeta (incluidos los ocultos) y lee el archivo de bienvenida.",
+      "hints": [
+        "Los archivos que empiezan con un punto (.) están ocultos. Prueba: ls -a",
+        "Cuando lo veas, ábrelo con: cat .bienvenida"
+      ],
+      "commands": ["whoami", "pwd", "ls -a", "cat"],
+      "flag": "VSBX{ENLACE_ESTABLECIDO}"
+    },
+    {
+      "id": 1,
+      "codename": "RECONOCIMIENTO",
+      "title": "Mapa de la estación",
+      "story": "Para arreglar la estación primero hay que conocerla. Los sistemas viven bajo /opt/estacion. La bitácora de operaciones guarda entradas numeradas; una de ellas tiene tu siguiente código de acceso.",
+      "objective": "Navega hasta /opt/estacion/bitacora, mira qué hay y encuentra la flag dentro de las entradas.",
+      "hints": [
+        "Muévete con: cd /opt/estacion/bitacora  y luego mira con: ls -la",
+        "Lee las entradas. La flag está dentro de una de ellas: cat entrada-*.txt"
+      ],
+      "commands": ["cd", "ls -la", "cat"],
+      "flag": "VSBX{MAPA_DE_LA_ESTACION}"
+    },
+    {
+      "id": 2,
+      "codename": "REGISTRO",
+      "title": "El registro interminable",
+      "story": "El sistema dejó un log gigante con miles de líneas. Abrirlo entero es de novatos. Un operador va directo a lo que importa: el final del archivo, donde quedó registrada la última anomalía... y una flag.",
+      "objective": "Lee las ULTIMAS líneas de /opt/estacion/logs/sistema.log sin abrir todo el archivo.",
+      "hints": [
+        "Para ver solo el final: tail /opt/estacion/logs/sistema.log",
+        "Para leer navegando sin cargar todo: less /opt/estacion/logs/sistema.log (sal con q). El moderno: bat"
+      ],
+      "commands": ["tail", "head", "less", "bat"],
+      "flag": "VSBX{REGISTRO_RECUPERADO}"
+    },
+    {
+      "id": 3,
+      "codename": "BUSQUEDA",
+      "title": "La credencial filtrada",
+      "story": "Alguien dejó una credencial olvidada en algún punto del sistema. Está en un archivo perdido entre cientos de carpetas de /opt/estacion. Buscar a mano tomaría horas. Para eso existe la búsqueda recursiva.",
+      "objective": "Busca en todo /opt/estacion la palabra CLAVE_MAESTRA. Ahí está tu flag.",
+      "hints": [
+        "Busca texto dentro de archivos, recursivamente: grep -r CLAVE_MAESTRA /opt/estacion",
+        "El moderno hace lo mismo y más rápido: rg CLAVE_MAESTRA /opt/estacion"
+      ],
+      "commands": ["grep -r", "rg", "find", "fd"],
+      "flag": "VSBX{CREDENCIAL_FILTRADA}"
+    },
+    {
+      "id": 4,
+      "codename": "PIPES",
+      "title": "El superpoder",
+      "story": "El log de accesos tiene miles de intentos de conexión fallidos. Uno solo de todos esos es el atacante que insistió una y otra vez. ¿Vas a contar a mano? No. Vas a encadenar comandos con tuberías (pipes) y dejar que la máquina haga el trabajo. Esto es el corazón de Linux — y sí, esto es justo lo que le pedirías a una IA... pero hoy vas a ENTENDER qué hace.",
+      "objective": "En /opt/estacion/logs/acceso.log, encuentra la IP que MÁS veces aparece en los intentos fallidos (FALLO). Tu flag es VSBX{esa.ip.aqui}.",
+      "hints": [
+        "Filtra solo los fallos: grep FALLO /opt/estacion/logs/acceso.log",
+        "Encadena para contar y ordenar: grep FALLO acceso.log | awk '{print $NF}' | sort | uniq -c | sort -rn | head",
+        "La IP de arriba (la que más se repite) es la respuesta. Envía: mission submit VSBX{esa.ip}"
+      ],
+      "commands": ["|", "grep", "sort", "uniq -c", "sort -rn", "head", "wc -l"],
+      "flag": "VSBX{10.13.37.66}"
+    },
+    {
+      "id": 5,
+      "codename": "PERMISOS",
+      "title": "Permiso denegado",
+      "story": "Encontraste el script que reinicia los sistemas de la estación: recuperar.sh, en tu home. Pero al intentar ejecutarlo... 'Permiso denegado'. En Linux, un archivo no se ejecuta solo porque exista: necesita el permiso de ejecución. Entender esto es entender la mitad de la seguridad en Linux.",
+      "objective": "Dale permiso de ejecución a ~/recuperar.sh y ejecútalo. Te entregará la flag.",
+      "hints": [
+        "Mira sus permisos: ls -l ~/recuperar.sh  (¿ves alguna x?)",
+        "Dale permiso de ejecución: chmod +x ~/recuperar.sh",
+        "Ahora ejecútalo: ./recuperar.sh"
+      ],
+      "commands": ["ls -l", "chmod +x", "./script"],
+      "flag": "VSBX{PERMISOS_RESTAURADOS}"
+    },
+    {
+      "id": 6,
+      "codename": "ROOT",
+      "title": "Control total",
+      "story": "Última fase. Para recuperar la estación por completo necesitas privilegios de root — el superusuario, el que puede TODO. Un operador nunca es root todo el tiempo (sería peligroso), sino que eleva privilegios solo cuando lo necesita, con sudo. Descubre qué te permitieron ejecutar como root y hazlo. Piensa como root.",
+      "objective": "Averigua qué comandos puedes ejecutar como root con sudo, y ejecuta el de recuperación para tomar control total.",
+      "hints": [
+        "Pregúntale al sistema qué puedes hacer como root: sudo -l",
+        "Verás que puedes ejecutar un comando de recuperación sin contraseña. Ejecútalo con sudo: sudo /opt/estacion/bin/recuperar-root"
+      ],
+      "commands": ["sudo -l", "sudo", "id"],
+      "flag": "VSBX{ROOT_ACCESS_GRANTED}"
+    }
+  ],
+  "outro": "Estación recuperada. Pasaste de no saber ni entrar por SSH a tomar control root de un sistema Linux. Esto es solo la puerta: ahora sabes navegar, leer, buscar, encadenar comandos con pipes, manejar permisos y elevar privilegios. Bienvenido a la terminal, operador. Think like a root."
+}

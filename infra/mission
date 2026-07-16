@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# mission — motor del CTF "Operación: Recupera la Estación" (V-Sandbox)
+# Guía al operador nivel por nivel y valida las flags. Sin red, sin backend.
+set -uo pipefail
+
+LEVELS_FILE="${MISSION_LEVELS:-/opt/mission/levels.json}"
+STATE_DIR="${HOME}/.mission"
+PROGRESS_FILE="${STATE_DIR}/progress"
+HINTS_FILE="${STATE_DIR}/hints"
+
+# ---- colores (degradan a nada si no hay TTY/color) -------------------------
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && [[ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]]; then
+  AMBER=$'\e[38;5;214m'; BLUE=$'\e[38;5;39m'; DIM=$'\e[2m'; BOLD=$'\e[1m'
+  GREEN=$'\e[38;5;42m'; RED=$'\e[38;5;203m'; RESET=$'\e[0m'
+else
+  AMBER=""; BLUE=""; DIM=""; BOLD=""; GREEN=""; RED=""; RESET=""
+fi
+
+die() { echo "${RED}error:${RESET} $*" >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || die "jq no está instalado (se necesita para leer los niveles)."
+[[ -f "$LEVELS_FILE" ]] || die "no encuentro el archivo de niveles: $LEVELS_FILE"
+
+mkdir -p "$STATE_DIR"
+[[ -f "$PROGRESS_FILE" ]] || echo 0 > "$PROGRESS_FILE"
+[[ -f "$HINTS_FILE" ]]   || echo "" > "$HINTS_FILE"
+
+TOTAL=$(jq '.levels | length' "$LEVELS_FILE")
+progress() { cat "$PROGRESS_FILE"; }
+set_progress() { echo "$1" > "$PROGRESS_FILE"; }
+
+lv() { # lv <index> <jq-field>
+  jq -r --argjson i "$1" ".levels[\$i].$2" "$LEVELS_FILE"
+}
+
+rule() { printf '%s' "$DIM"; printf '─%.0s' $(seq 1 56); printf '%s\n' "$RESET"; }
+
+banner() {
+  local cur="$1"
+  echo
+  echo "${AMBER}${BOLD}  ▸ MISIÓN: $(jq -r '.mission.codename' "$LEVELS_FILE")${RESET}   ${DIM}$(jq -r '.mission.title' "$LEVELS_FILE")${RESET}"
+  if [[ "$cur" -ge "$TOTAL" ]]; then
+    echo "${GREEN}  ESTADO: ██████████ COMPLETADA${RESET}"
+  else
+    local done_n=$cur bars="" i
+    for ((i=0;i<TOTAL;i++)); do if ((i<cur)); then bars+="█"; else bars+="░"; fi; done
+    echo "${BLUE}  PROGRESO: ${bars}  ${cur}/${TOTAL}${RESET}"
+  fi
+  rule
+}
+
+show_level() {
+  local i="$1"
+  echo
+  echo "${AMBER}${BOLD}  NIVEL $(printf '%02d' "$i") // $(lv "$i" codename)${RESET}"
+  echo "${BOLD}  $(lv "$i" title)${RESET}"
+  echo
+  lv "$i" story | fold -s -w 60 | sed 's/^/  /'
+  echo
+  echo "${BLUE}${BOLD}  ► OBJETIVO${RESET}"
+  lv "$i" objective | fold -s -w 60 | sed "s/^/  /"
+  echo
+  echo "${DIM}  Comandos de este nivel: $(lv "$i" 'commands | join("  ")')${RESET}"
+  echo
+  echo "${DIM}  ¿Atascado? escribe:${RESET} ${BOLD}mission hint${RESET}"
+  echo "${DIM}  ¿Tienes la flag?${RESET}   ${BOLD}mission submit VSBX{...}${RESET}"
+  echo
+}
+
+cmd_status() {
+  local cur; cur=$(progress)
+  banner "$cur"
+  if [[ "$cur" -ge "$TOTAL" ]]; then cmd_victory; return; fi
+  show_level "$cur"
+}
+
+cmd_hint() {
+  local cur; cur=$(progress)
+  [[ "$cur" -ge "$TOTAL" ]] && { echo "Ya completaste la misión, no hay más pistas 😉"; return; }
+  local nhints; nhints=$(jq -r --argjson i "$cur" '.levels[$i].hints | length' "$LEVELS_FILE")
+  local used; used=$(grep -c "^${cur}$" "$HINTS_FILE" 2>/dev/null || echo 0)
+  if [[ "$used" -ge "$nhints" ]]; then
+    echo "${AMBER}  No hay más pistas para este nivel. Última pista:${RESET}"
+    used=$((nhints-1))
+  else
+    echo "${cur}" >> "$HINTS_FILE"
+  fi
+  echo
+  echo "${AMBER}${BOLD}  💡 PISTA $((used+1))/${nhints}${RESET}"
+  jq -r --argjson i "$cur" --argjson h "$used" '.levels[$i].hints[$h]' "$LEVELS_FILE" | fold -s -w 60 | sed 's/^/  /'
+  echo
+}
+
+cmd_submit() {
+  local answer="${1:-}"
+  [[ -z "$answer" ]] && die "uso: mission submit VSBX{...}"
+  # limpia espacios y comillas accidentales
+  answer="$(echo "$answer" | tr -d '[:space:]' | tr -d '"'\''')"
+  local cur; cur=$(progress)
+  if [[ "$cur" -ge "$TOTAL" ]]; then echo "Ya completaste la misión 🎉"; return; fi
+  local expected; expected=$(lv "$cur" flag)
+  if [[ "$answer" == "$expected" ]]; then
+    echo
+    echo "${GREEN}${BOLD}  ✓ FLAG CORRECTA — Nivel $(printf '%02d' "$cur") superado.${RESET}"
+    set_progress "$((cur+1))"
+    local next; next=$(progress)
+    if [[ "$next" -ge "$TOTAL" ]]; then
+      cmd_victory
+    else
+      echo "${BLUE}  Desbloqueado: Nivel $(printf '%02d' "$next") // $(lv "$next" codename)${RESET}"
+      show_level "$next"
+    fi
+  else
+    echo
+    echo "${RED}${BOLD}  ✗ Flag incorrecta.${RESET} Revisa mayúsculas y el formato VSBX{...}."
+    echo "${DIM}  Pista disponible con:${RESET} mission hint"
+    echo
+  fi
+}
+
+cmd_map() {
+  local cur; cur=$(progress); local i
+  banner "$cur"
+  for ((i=0;i<TOTAL;i++)); do
+    local mark col
+    if   ((i<cur));  then mark="✓"; col="$GREEN"
+    elif ((i==cur)); then mark="▸"; col="$AMBER"
+    else                  mark="·"; col="$DIM"; fi
+    echo "  ${col}${mark} Nivel $(printf '%02d' "$i")  $(lv "$i" codename)${RESET}${DIM} — $(lv "$i" title)${RESET}"
+  done
+  echo
+}
+
+cmd_victory() {
+  echo
+  echo "${GREEN}${BOLD}  ██████████  ESTACIÓN RECUPERADA  ██████████${RESET}"
+  echo
+  jq -r '.outro' "$LEVELS_FILE" | fold -s -w 60 | sed 's/^/  /'
+  echo
+  echo "${AMBER}  Think like a root. 🚀${RESET}"
+  echo
+}
+
+cmd_welcome() {
+  cat <<EOF
+
+${BLUE}${BOLD}   ╔══════════════════════════════════════════════════╗
+   ║   ESTACIÓN  V - S A N D B O X   ·   CONTROL       ║
+   ╚══════════════════════════════════════════════════╝${RESET}
+EOF
+  jq -r '.mission.intro' "$LEVELS_FILE" | fold -s -w 58 | sed 's/^/   /'
+  echo
+  echo "${AMBER}${BOLD}   Para empezar tu misión escribe:${RESET}  ${BOLD}mission${RESET}"
+  echo "${DIM}   Comandos: mission · mission hint · mission submit · mission map${RESET}"
+  echo
+}
+
+cmd_reset() { set_progress 0; : > "$HINTS_FILE"; echo "Progreso reiniciado."; }
+
+case "${1:-status}" in
+  ""|status|start) cmd_status ;;
+  hint)            cmd_hint ;;
+  submit)          shift; cmd_submit "${1:-}" ;;
+  map|progress)    cmd_map ;;
+  --welcome)       cmd_welcome ;;
+  reset)           cmd_reset ;;
+  victory)         cmd_victory ;;
+  -h|--help|help)
+    echo "mission            muestra tu nivel actual"
+    echo "mission hint       pide una pista"
+    echo "mission submit X   envía una flag  (ej: mission submit VSBX{...})"
+    echo "mission map        mapa de progreso"
+    echo "mission reset      reinicia el progreso"
+    ;;
+  *) die "comando desconocido: $1  (prueba: mission help)" ;;
+esac

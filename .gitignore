@@ -1,0 +1,13 @@
+# credenciales generadas del workshop (¡nunca commitear!)
+workshop-creds.txt
+.workshop-creds.env
+
+# dependencias y builds de la web
+node_modules/
+dist/
+.vite/
+*.local
+
+# sistema
+.DS_Store
+*.log
