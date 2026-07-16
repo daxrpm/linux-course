@@ -11,6 +11,9 @@ dist/
 # datos generados desde levels.json (se regeneran con npm run gen)
 web/src/data/levels.generated.ts
 
+# artefactos de tsc
+*.tsbuildinfo
+
 # sistema
 .DS_Store
 *.log
