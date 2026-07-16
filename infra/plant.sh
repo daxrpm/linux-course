@@ -157,6 +157,20 @@ SHELL=/bin/bash
 EOF
 chmod 644 /etc/cron.d/refuerzo
 
+# /etc/cron.d es de root; el operador no puede borrar ahí sin ayuda. Atajo con
+# sudo, igual que recuperar-root y verificar-parche (nada de sudo genérico).
+cat > /opt/estacion/bin/cortar-persistencia <<'EOF'
+#!/usr/bin/env bash
+if [[ -e /etc/cron.d/refuerzo ]]; then
+  rm -f /etc/cron.d/refuerzo
+  echo "Persistencia eliminada: /etc/cron.d/refuerzo"
+else
+  echo "No hay persistencia activa. /etc/cron.d/refuerzo ya no existe."
+fi
+EOF
+chmod 750 /opt/estacion/bin/cortar-persistencia
+chown root:root /opt/estacion/bin/cortar-persistencia
+
 # ── Nivel 10: botín forense. Solo una evidencia coincide con su hash. ────────
 BOTIN_TMP="$(mktemp -d)"
 echo "Registro de temperatura del reactor. Valores nominales. Sin relevancia forense." > "${BOTIN_TMP}/evidencia-01.txt"
@@ -202,7 +216,7 @@ if [[ "\$killed" -eq 1 && "\$cron_gone" -eq 1 && "\$patched" -eq 1 ]]; then
   echo "${F12}" > /root/flag_blindaje.txt
 else
   mark "\$killed"    "proceso intruso neutralizado  (nivel 7: ps aux -> kill)"
-  mark "\$cron_gone" "persistencia (cron) erradicada  (nivel 9: rm /etc/cron.d/refuerzo)"
+  mark "\$cron_gone" "persistencia (cron) erradicada  (nivel 9: sudo /opt/estacion/bin/cortar-persistencia)"
   mark "\$patched"   "parche escrito  (echo 'blindaje=activo' > ~/parche.conf)"
   echo
   echo "  Aún falta neutralizar algo. Revisa los pasos con [!!] y vuelve a verificar."
@@ -216,13 +230,14 @@ chown root:root /opt/estacion/bin/verificar-parche
 cat > /etc/sudoers.d/mission <<EOF
 ${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/recuperar-root
 ${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/verificar-parche
+${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/cortar-persistencia
 EOF
 chmod 440 /etc/sudoers.d/mission
 visudo -cf /etc/sudoers.d/mission >/dev/null
 
 # ── propiedad y permisos finales ────────────────────────────────────────────
 chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.bienvenida" "${HOME_DIR}/recuperar.sh"
-chown root:root /opt/estacion/bin/recuperar-root /opt/estacion/bin/verificar-parche
+chown root:root /opt/estacion/bin/recuperar-root /opt/estacion/bin/verificar-parche /opt/estacion/bin/cortar-persistencia
 # /opt/estacion es de root y legible; el binario del intruso lo posee el operador
 chown "${USER_NAME}:${USER_NAME}" /opt/estacion/bin/minero-x
 chmod -R a+rX /opt/estacion/bitacora /opt/estacion/logs /opt/estacion/deposito /opt/estacion/comms

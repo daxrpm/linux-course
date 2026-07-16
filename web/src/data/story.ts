@@ -43,7 +43,7 @@ export const levelBeats: Record<number, Beat[]> = {
     { speaker: "TUX", text: "Averiguo qué puedo ejecutar como root y tomo el control total. Think like a root." },
   ],
   7: [
-    { speaker: "SANDBOX", text: "Algo devora mi CPU. Un proceso que tú no lanzaste corre en la sombra." },
+    { speaker: "SANDBOX", text: "Hay un proceso que tú no lanzaste corriendo en la sombra." },
     { speaker: "TUX", text: "Para cazar a un intruso primero hay que verlo. Listo los procesos y lo termino." },
   ],
   8: [

@@ -126,11 +126,11 @@
       "act": 2,
       "codename": "INTRUSO",
       "title": "El proceso fantasma",
-      "story": "Root recuperado, pero SANDBOX no está tranquila: algo devora la CPU. Un proceso que tú no lanzaste corre en segundo plano con un nombre sospechoso. Un operador que caza intrusos primero LOS VE: lista los procesos, identifica al impostor y termínalo.",
-      "objective": "Lista los procesos, encuentra el proceso malicioso que consume CPU y mátalo por su PID. Al morir dejará un archivo con la flag en tu home.",
+      "story": "Root recuperado, pero SANDBOX no está tranquila: hay un proceso que tú no lanzaste corriendo en segundo plano, con un nombre sospechoso. Un operador que caza intrusos primero LOS VE: lista los procesos, identifica al impostor por su nombre y termínalo.",
+      "objective": "Lista los procesos, encuentra el proceso malicioso por su nombre sospechoso y mátalo por su PID. Al morir dejará un archivo con la flag en tu home.",
       "hints": [
-        "Lista todos los procesos con su uso de CPU: ps aux",
-        "Filtra al sospechoso (consume mucha CPU, nombre raro): ps aux | grep minero",
+        "Lista todos los procesos activos: ps aux",
+        "Filtra al sospechoso por su nombre: ps aux | grep minero",
         "Mátalo por su PID (la 2ª columna): kill <PID>. Luego lee: cat ~/proceso-eliminado.txt"
       ],
       "commands": ["ps aux", "grep", "kill", "top", "cat"],
@@ -156,11 +156,11 @@
       "codename": "PERSISTENCIA",
       "title": "El que vuelve",
       "story": "Matas al proceso y regresa. Silencias la baliza y reaparece. El intruso dejó PERSISTENCIA: una tarea programada (cron) que lo revive. Y para esconderse, escondió su carga útil en base64. Decodifícala para entender qué hace, y luego elimina la tarea para cortarle el regreso.",
-      "objective": "Lee la tarea programada en /etc/cron.d/refuerzo, decodifica su carga base64 para revelar la flag, y elimina el archivo del cron.",
+      "objective": "Lee la tarea programada en /etc/cron.d/refuerzo, decodifica su carga base64 para revelar la flag, y corta la persistencia (el archivo es de root: usa el atajo con sudo).",
       "hints": [
         "Lee la tarea: cat /etc/cron.d/refuerzo   (verás una cadena rara en base64)",
         "Decodifícala: echo '<cadena>' | base64 -d   (ahí sale la flag y qué hacía)",
-        "Corta la persistencia borrando la tarea: rm /etc/cron.d/refuerzo"
+        "El archivo es de root, un rm normal no basta: sudo /opt/estacion/bin/cortar-persistencia"
       ],
       "commands": ["cat", "base64 -d", "rm", "|"],
       "flag": "VSBX{PERSISTENCIA_ERRADICADA}"

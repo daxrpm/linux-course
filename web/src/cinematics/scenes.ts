@@ -131,7 +131,7 @@ const levelScenes: Record<number, Scene> = {
         { art: S.rack, from: { x: 36, y: 50 }, to: { x: 36, y: 50 }, color: "dim", size: 12 },
         { frames: FRAMES.intruso, fps: 6, from: { x: 64, y: 52 }, to: { x: 64, y: 52 }, color: "red", size: 12 },
       ],
-      caption: { speaker: "SANDBOX", text: "Algo devora mi CPU. Un proceso que tú no lanzaste corre en la sombra." },
+      caption: { speaker: "SANDBOX", text: "Hay un proceso que tú no lanzaste corriendo en la sombra." },
     },
   ],
   8: [

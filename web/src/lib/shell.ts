@@ -579,7 +579,7 @@ export class Shell {
   }
 
   private cmd_sudo(args: string[]): string {
-    const ALLOWED = ["/opt/estacion/bin/recuperar-root", "/opt/estacion/bin/verificar-parche"];
+    const ALLOWED = ["/opt/estacion/bin/recuperar-root", "/opt/estacion/bin/verificar-parche", "/opt/estacion/bin/cortar-persistencia"];
     if (args[0] === "-l") {
       return [
         "El usuario operador puede ejecutar los siguientes comandos en estacion:",

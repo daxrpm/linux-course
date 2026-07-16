@@ -275,7 +275,7 @@ function verificarParche(fs: FileSystem): string {
   return (
     head +
     line(killed, "proceso intruso neutralizado  (nivel 7: ps aux → kill)") + "\n" +
-    line(cronGone, "persistencia (cron) erradicada  (nivel 9: rm /etc/cron.d/refuerzo)") + "\n" +
+    line(cronGone, "persistencia (cron) erradicada  (nivel 9: sudo /opt/estacion/bin/cortar-persistencia)") + "\n" +
     line(!!patched, "parche escrito  (echo 'blindaje=activo' > ~/parche.conf)") + "\n\n" +
     "  Aún falta neutralizar algo. Revisa los pasos marcados con [!!] y vuelve a verificar.\n"
   );
@@ -390,6 +390,17 @@ vsbx{mensaje-restaurado}
             exec: true,
             owner: "root",
             run: (fs) => verificarParche(fs),
+          }),
+          file("cortar-persistencia", "#!/usr/bin/env bash\n# corta la persistencia del cron (el archivo es de root)", {
+            exec: true,
+            owner: "root",
+            run: (fs) => {
+              const existed = !!fs.get("/etc/cron.d/refuerzo");
+              if (existed) fs.rm("/etc/cron.d/refuerzo", false);
+              return existed
+                ? "Persistencia eliminada: /etc/cron.d/refuerzo\n"
+                : "No hay persistencia activa. /etc/cron.d/refuerzo ya no existe.\n";
+            },
           }),
         ]),
       ]),
