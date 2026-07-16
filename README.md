@@ -19,9 +19,21 @@ linux-course/
 │   ├── setup-vps.sh        # ▶ dejar el VPS Hetzner listo (idempotente)
 │   ├── verify.sh           # health-check de todos los contenedores
 │   └── teardown.sh         # destruir todo limpio
-├── web/                    # (siguiente) la historia interactiva, estilo Mission Control
-└── speaker-guide/          # (siguiente) tu guion minuto a minuto
+├── web/                    # experiencia web+terminal (Vite/React), estilo Mission Control
+│                           #   terminal simulada, validación de flags client-side, sin backend
+└── speaker-guide/guion.md  # guion de speaker minuto a minuto
 ```
+
+## La web (experiencia + terminal simulada)
+
+```bash
+cd web && npm install && npm run dev     # http://localhost:5178
+npm run build                            # -> web/dist (estático: Vercel, Pages, etc.)
+```
+
+Cuenta la historia y trae una **terminal simulada** con el mismo mundo del CTF, para que
+practiquen los comandos reales sin instalar nada. Ideal para repasar fuera del workshop.
+Los niveles salen de `levels/levels.json` (fuente única). Ver [web/README.md](web/README.md).
 
 ## Probar en tu máquina (Fedora)
 
