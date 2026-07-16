@@ -2,6 +2,8 @@
 // Replica en el navegador el mundo que plant.sh construye en el contenedor real,
 // para que la terminal simulada se sienta idéntica a la de SSH.
 import { levels } from "../data/levels.generated";
+import { b64encode } from "./b64";
+import { sha256 } from "./sha256";
 
 export interface DirNode {
   type: "dir";
@@ -16,6 +18,8 @@ export interface FileNode {
   owner: string;
   /** programa a ejecutar con ./archivo o sudo archivo (opcional) */
   run?: (fs: FileSystem) => string;
+  /** si es un archivo empaquetado (.tar.gz), su contenido virtual: nombre -> texto */
+  pack?: Record<string, string>;
 }
 export type FSNode = DirNode | FileNode;
 
@@ -29,9 +33,9 @@ function dir(name: string, children: FSNode[] = []): DirNode {
 function file(
   name: string,
   content: string,
-  opts: Partial<Pick<FileNode, "exec" | "owner" | "run">> = {},
+  opts: Partial<Pick<FileNode, "exec" | "owner" | "run" | "pack">> = {},
 ): FileNode {
-  return { type: "file", name, content, exec: opts.exec ?? false, owner: opts.owner ?? "operador", run: opts.run };
+  return { type: "file", name, content, exec: opts.exec ?? false, owner: opts.owner ?? "operador", run: opts.run, pack: opts.pack };
 }
 
 export function normalize(cwd: string, p: string): string {
@@ -148,6 +152,69 @@ function buildAccessLog(): string {
   return lines.join("\n");
 }
 
+// ── Acto II ─────────────────────────────────────────────────────────────────
+
+// Nivel 9: tarea de cron con el payload del implante escondido en base64.
+function buildCron(): string {
+  const payload = [
+    "# implante de persistencia del intruso 10.13.37.66",
+    "# si estas leyendo esto, decodificaste mi refuerzo. bien jugado, operador.",
+    `# ${flagOf(9)}`,
+    "nohup minero-x --stratum 10.13.37.66:4444 >/dev/null 2>&1 &",
+  ].join("\n");
+  const b64 = b64encode(payload);
+  return [
+    "# refuerzo automatico de sesion — generado por el sistema (NO TOCAR)",
+    "SHELL=/bin/bash",
+    `*/5 * * * * operador echo ${b64} | base64 -d | bash`,
+    "",
+  ].join("\n");
+}
+
+// Nivel 10: manifiesto forense. Solo la evidencia auténtica coincide con su hash;
+// las otras dos fueron manipuladas (hash del manifiesto ≠ hash real del archivo).
+const EVID_01 = "Registro de temperatura del reactor. Valores nominales. Sin relevancia forense.";
+const EVID_02 = `Evidencia asegurada. Cadena de custodia intacta.\nDentro del botin, la unica pieza no manipulada.\n${flagOf(10)}`;
+const EVID_03 = "Inventario de consumibles de la sala de control. Cafe: agotado. Sin relevancia.";
+function buildManifiesto(): string {
+  const bogus = "0000000000000000000000000000000000000000000000000000000000000000";
+  return [
+    `${bogus}  evidencia-01.txt`,
+    `${sha256(EVID_02)}  evidencia-02.txt`,
+    `${bogus}  evidencia-03.txt`,
+    "",
+    "# El archivo cuyo hash real coincida con esta linea es el autentico.",
+  ].join("\n");
+}
+
+// Nivel 12: verificador del blindaje. Solo entrega la flag si el operador ya
+// neutralizo el proceso (nivel 7), corto la persistencia (nivel 9) y escribio el
+// parche. Lee el estado directamente del sistema de archivos.
+function verificarParche(fs: FileSystem): string {
+  const killed = !!fs.get("/home/operador/proceso-eliminado.txt");
+  const cronGone = !fs.get("/etc/cron.d/refuerzo");
+  const conf = fs.get("/home/operador/parche.conf");
+  const patched = conf?.type === "file" && /blindaje\s*=\s*activo/.test(conf.content);
+  const line = (ok: boolean, txt: string) => `    [${ok ? "OK" : "!!"}] ${txt}`;
+  const head = "\n  ▶ VERIFICADOR DE BLINDAJE — Operación V-Sandbox\n";
+  if (killed && cronGone && patched) {
+    return (
+      head +
+      line(true, "proceso intruso neutralizado") + "\n" +
+      line(true, "persistencia (cron) erradicada") + "\n" +
+      line(true, "parche de blindaje aplicado") + "\n\n" +
+      `  ██████  ESTACIÓN BLINDADA  ██████\n  Flag final:  ${flagOf(12)}\n`
+    );
+  }
+  return (
+    head +
+    line(killed, "proceso intruso neutralizado  (nivel 7: ps aux → kill)") + "\n" +
+    line(cronGone, "persistencia (cron) erradicada  (nivel 9: rm /etc/cron.d/refuerzo)") + "\n" +
+    line(!!patched, "parche escrito  (echo 'blindaje=activo' > ~/parche.conf)") + "\n\n" +
+    "  Aún falta neutralizar algo. Revisa los pasos marcados con [!!] y vuelve a verificar.\n"
+  );
+}
+
 function buildSystemLog(): string {
   const out: string[] = [];
   for (let i = 1; i <= 48; i++) {
@@ -178,6 +245,10 @@ Envíalo con:  mission submit ${flagOf(0)}
 echo "  >> Rutina de recuperación de sistemas ejecutada correctamente."
 echo "  >> Permisos restaurados. Código: ${flagOf(5)}"`;
 
+  const corruptedMsg = `[TRANSMISIÓN INTERCEPTADA · descifrado de caja invertido]
+vsbx{mensaje-restaurado}
+[fin de transmisión — restaura mayúsculas y guiones para leer el original]`;
+
   const root = dir("", [
     dir("home", [
       dir("operador", [
@@ -190,6 +261,22 @@ echo "  >> Permisos restaurados. Código: ${flagOf(5)}"`;
       ]),
     ]),
     dir("root", []),
+    dir("etc", [
+      dir("cron.d", [file("refuerzo", buildCron(), { owner: "root" })]),
+    ]),
+    dir("var", [
+      dir("tmp", [
+        file("botin.tar.gz", " [datos gzip comprimidos del botín del intruso]", {
+          owner: "root",
+          pack: {
+            "evidencia-01.txt": EVID_01,
+            "evidencia-02.txt": EVID_02,
+            "evidencia-03.txt": EVID_03,
+            "manifiesto.sha256": buildManifiesto(),
+          },
+        }),
+      ]),
+    ]),
     dir("opt", [
       dir("estacion", [
         dir("bitacora", [
@@ -223,6 +310,7 @@ echo "  >> Permisos restaurados. Código: ${flagOf(5)}"`;
             ]),
           ]),
         ]),
+        dir("comms", [file("auxilio.txt", corruptedMsg, { owner: "root" })]),
         dir("bin", [
           file("recuperar-root", "#!/usr/bin/env bash\n# recuperación de privilegios", {
             exec: true,
@@ -231,6 +319,11 @@ echo "  >> Permisos restaurados. Código: ${flagOf(5)}"`;
               fs.mkfile("/root/flag_final.txt", flagOf(6) + "\n", "root");
               return `\n  ██████  CONTROL ROOT RESTAURADO  ██████\n  Ejecutando como: root  (uid=0)\n\n  Flag final:  ${flagOf(6)}\n`;
             },
+          }),
+          file("verificar-parche", "#!/usr/bin/env bash\n# verificación de blindaje final", {
+            exec: true,
+            owner: "root",
+            run: (fs) => verificarParche(fs),
           }),
         ]),
       ]),

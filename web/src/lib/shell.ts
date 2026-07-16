@@ -1,6 +1,11 @@
 // shell.ts — mini-intérprete de comandos sobre el VFS de la estación.
-// Soporta lo necesario para resolver los 7 niveles + exploración libre, con pipes.
+// Soporta lo necesario para resolver los 13 niveles + exploración libre, con pipes.
 import { FileSystem, FSNode, normalize } from "./vfs";
+import { b64decode, b64encode } from "./b64";
+import { sha256 } from "./sha256";
+import { levels } from "../data/levels.generated";
+
+const flagOf = (id: number) => levels.find((l) => l.id === id)!.flag;
 
 export interface ShellResult {
   output: string;
@@ -9,6 +14,25 @@ export interface ShellResult {
 }
 
 const HOME = "/home/operador";
+
+// ── Acto II: procesos y red simulados ────────────────────────────────────────
+interface Proc {
+  pid: number;
+  user: string;
+  cpu: number; // %CPU
+  mem: number; // %MEM
+  cmd: string;
+}
+const MINER_PID = 6626; // el proceso intruso que el operador debe matar (nivel 7)
+function defaultProcs(): Proc[] {
+  return [
+    { pid: 1, user: "root", cpu: 0.0, mem: 0.1, cmd: "/sbin/init" },
+    { pid: 320, user: "root", cpu: 0.0, mem: 0.4, cmd: "/usr/sbin/sshd -D" },
+    { pid: 641, user: "operador", cpu: 0.0, mem: 0.2, cmd: "-bash" },
+    { pid: MINER_PID, user: "operador", cpu: 98.7, mem: 12.3, cmd: "minero-x --stratum 10.13.37.66:4444" },
+    { pid: 6720, user: "operador", cpu: 0.4, mem: 0.6, cmd: "baliza --listen 127.0.0.1:4444" },
+  ];
+}
 
 // tokeniza respetando comillas simples/dobles
 function tokenize(s: string): string[] {
@@ -54,8 +78,30 @@ const NF = ""; // marcador interno para $NF
 export class Shell {
   fs: FileSystem;
   cwd = HOME;
+  procs: Proc[] = defaultProcs();
   constructor(fs: FileSystem) {
     this.fs = fs;
+  }
+
+  // expande comodines (* ?) de un token contra el directorio correspondiente.
+  // Como bash sin nullglob: si nada coincide, deja el token literal.
+  private expand(args: string[]): string[] {
+    const out: string[] = [];
+    for (const a of args) {
+      if (a.startsWith("-") || !/[*?]/.test(a)) { out.push(a); continue; }
+      const slash = a.lastIndexOf("/");
+      const dirPart = slash >= 0 ? a.slice(0, slash + 1) : "";
+      const base = slash >= 0 ? a.slice(slash + 1) : a;
+      const node = this.fs.get(normalize(this.cwd, dirPart || "."));
+      if (!node || node.type !== "dir") { out.push(a); continue; }
+      const re = globToRe(base);
+      const hits = Object.keys(node.children)
+        .filter((n) => (base.startsWith(".") || !n.startsWith(".")) && re.test(n))
+        .sort()
+        .map((n) => dirPart + n);
+      out.push(...(hits.length ? hits : [a]));
+    }
+    return out;
   }
 
   prompt(): string {
@@ -103,7 +149,7 @@ export class Shell {
     for (let i = 0; i < stages.length; i++) {
       const toks = tokenize(stages[i]);
       if (toks.length === 0) continue;
-      const res = this.run(toks[0], toks.slice(1), stdin);
+      const res = this.run(toks[0], this.expand(toks.slice(1)), stdin);
       stdin = res;
       output = res;
     }
@@ -138,6 +184,18 @@ export class Shell {
       case "awk": return this.cmd_awk(args, stdin);
       case "chmod": return this.cmd_chmod(args);
       case "sudo": return this.cmd_sudo(args);
+      case "ps": return this.cmd_ps(args);
+      case "top": return this.cmd_top();
+      case "kill": case "pkill": return this.cmd_kill(cmd, args);
+      case "ss": case "netstat": return this.cmd_ss(args);
+      case "curl": case "wget": return this.cmd_curl(cmd, args);
+      case "base64": return this.cmd_base64(args, stdin);
+      case "sha256sum": case "md5sum": return this.cmd_sha256(args, stdin);
+      case "file": return this.cmd_file(args);
+      case "tar": return this.cmd_tar(args);
+      case "sed": return this.cmd_sed(args, stdin);
+      case "cut": return this.cmd_cut(args, stdin);
+      case "tr": return this.cmd_tr(args, stdin);
       case "tree": return this.cmd_tree(args);
       case "mkdir": return this.cmd_mkdir(args);
       case "touch": return this.cmd_touch(args);
@@ -420,20 +478,206 @@ export class Shell {
   }
 
   private cmd_sudo(args: string[]): string {
+    const ALLOWED = ["/opt/estacion/bin/recuperar-root", "/opt/estacion/bin/verificar-parche"];
     if (args[0] === "-l") {
       return [
         "El usuario operador puede ejecutar los siguientes comandos en estacion:",
-        "    (root) NOPASSWD: /opt/estacion/bin/recuperar-root",
+        ...ALLOWED.map((p) => `    (root) NOPASSWD: ${p}`),
       ].join("\n");
     }
     const cmdPath = normalize(this.cwd, args[0] ?? "");
-    const ALLOWED = "/opt/estacion/bin/recuperar-root";
-    if (cmdPath === ALLOWED) {
+    if (ALLOWED.includes(cmdPath)) {
       const node = this.fs.get(cmdPath);
       if (node && node.type === "file" && node.run) return node.run(this.fs);
       return "";
     }
     return `Lo siento, el usuario operador no tiene permiso para ejecutar '${args[0] ?? ""}' como root en estacion.`;
+  }
+
+  // ── Acto II: procesos ───────────────────────────────────────────────────────
+  private cmd_ps(_args: string[]): string {
+    const head = "USER       PID %CPU %MEM COMMAND";
+    const rows = this.procs.map(
+      (p) =>
+        `${p.user.padEnd(9)} ${String(p.pid).padStart(5)} ${p.cpu.toFixed(1).padStart(4)} ${p.mem
+          .toFixed(1)
+          .padStart(4)} ${p.cmd}`,
+    );
+    return [head, ...rows].join("\n");
+  }
+
+  private cmd_top(): string {
+    const alive = this.procs.some((p) => p.pid === MINER_PID);
+    const header =
+      "top - estación V-Sandbox · carga: " +
+      (alive ? "9.84, 9.51, 8.20  (CPU AL LÍMITE)" : "0.12, 0.30, 0.45  (nominal)");
+    return header + "\n\n" + this.cmd_ps([]);
+  }
+
+  private cmd_kill(cmd: string, args: string[]): string {
+    const targets = args.filter((a) => !a.startsWith("-"));
+    // pkill mata por nombre; kill por PID
+    const out: string[] = [];
+    for (const t of targets) {
+      let proc: Proc | undefined;
+      if (cmd === "pkill") proc = this.procs.find((p) => p.cmd.includes(t));
+      else proc = this.procs.find((p) => String(p.pid) === t);
+      if (!proc) {
+        out.push(cmd === "pkill" ? "" : `bash: kill: (${t}) - No existe el proceso`);
+        continue;
+      }
+      this.procs = this.procs.filter((p) => p.pid !== proc!.pid);
+      if (proc.pid === MINER_PID) {
+        // el intruso, al morir, deja rastro con la flag en el home
+        this.fs.writeFile(
+          HOME + "/proceso-eliminado.txt",
+          `Proceso ${proc.pid} (minero-x) terminado.\nEl intruso dejó de consumir CPU. Rastro recuperado:\n\n    ${flagOf(7)}\n`,
+        );
+      }
+    }
+    return out.filter(Boolean).join("\n");
+  }
+
+  // ── Acto II: red ────────────────────────────────────────────────────────────
+  private cmd_ss(_args: string[]): string {
+    const baliza = this.procs.some((p) => p.cmd.includes("baliza"));
+    const rows = [
+      "State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port  Process",
+      'LISTEN  0      128     0.0.0.0:22           0.0.0.0:*          users:(("sshd",pid=320))',
+    ];
+    if (baliza)
+      rows.push('LISTEN  0      1       127.0.0.1:4444       0.0.0.0:*          users:(("baliza",pid=6720))');
+    return rows.join("\n");
+  }
+
+  private cmd_curl(cmd: string, args: string[]): string {
+    const target = args.find((a) => !a.startsWith("-")) ?? "";
+    const m = target.replace(/^https?:\/\//, "").match(/^(localhost|127\.0\.0\.1)(?::(\d+))?/);
+    if (m && m[2] === "4444") {
+      return [
+        "── BALIZA V-SANDBOX · canal encubierto ──────────────",
+        "estado: ACTIVA — exfiltrando telemetría a 10.13.37.66",
+        "operador: si estás leyendo esto, encontraste mi puerto.",
+        `beacon: ${flagOf(8)}`,
+      ].join("\n");
+    }
+    if (m) return `curl: (7) Failed to connect to ${m[1]} port ${m[2] ?? "80"}: Connection refused`;
+    if (!target) return `${cmd}: try '${cmd} --help' for more information`;
+    return `curl: (6) Could not resolve host: ${target}`;
+  }
+
+  // ── Acto II: datos / texto ──────────────────────────────────────────────────
+  private cmd_base64(args: string[], stdin: string): string {
+    const decode = args.some((a) => a === "-d" || a === "--decode" || (a.startsWith("-") && a.includes("d")));
+    const files = args.filter((a) => !a.startsWith("-"));
+    let data = stdin;
+    if (files.length) {
+      const r = this.readFileLines(files[0]);
+      if ("err" in r) return `base64: ${files[0]}: ${r.err}`;
+      data = r.join("\n");
+    }
+    data = data.replace(/\n+$/, "");
+    try {
+      return decode ? b64decode(data) : b64encode(data);
+    } catch {
+      return "base64: entrada inválida";
+    }
+  }
+
+  private cmd_sha256(args: string[], stdin: string): string {
+    const files = args.filter((a) => !a.startsWith("-"));
+    if (files.length === 0) return `${sha256(stdin.replace(/\n$/, ""))}  -`;
+    const out: string[] = [];
+    for (const f of files) {
+      const r = this.readFileLines(f);
+      if ("err" in r) out.push(`sha256sum: ${f}: ${r.err}`);
+      else out.push(`${sha256(r.join("\n"))}  ${f}`);
+    }
+    return out.join("\n");
+  }
+
+  private cmd_file(args: string[]): string {
+    const targets = args.filter((a) => !a.startsWith("-"));
+    if (!targets.length) return "file: falta un operando";
+    return targets
+      .map((t) => {
+        const node = this.fs.get(normalize(this.cwd, t));
+        if (!node) return `${t}: cannot open (No existe el archivo o el directorio)`;
+        if (node.type === "dir") return `${t}: directory`;
+        if (node.pack || /\.t?gz$/.test(node.name)) return `${t}: gzip compressed data, from Unix`;
+        return `${t}: ASCII text`;
+      })
+      .join("\n");
+  }
+
+  private cmd_tar(args: string[]): string {
+    const isFileTok = (a: string) => /\.(t?gz|tar|tar\.gz)$/.test(a) || a.includes("/");
+    const flags = args.filter((a) => !isFileTok(a)).join("").replace(/-/g, "");
+    const list = flags.includes("t");
+    const extract = flags.includes("x");
+    const fileArg = args.find(isFileTok);
+    if (!fileArg) return "tar: falta el archivo (usa -f archivo.tar.gz)";
+    const node = this.fs.get(normalize(this.cwd, fileArg));
+    if (!node || node.type !== "file") return `tar: ${fileArg}: No existe el archivo o el directorio`;
+    if (!node.pack) return `tar: ${fileArg}: no parece un tar válido`;
+    const names = Object.keys(node.pack).sort();
+    if (list) return names.join("\n");
+    if (extract) {
+      for (const n of names) this.fs.writeFile(normalize(this.cwd, n), node.pack[n]);
+      return "";
+    }
+    return "tar: indica una operación: -x (extraer) o -t (listar)";
+  }
+
+  private cmd_sed(args: string[], stdin: string): string {
+    const script = args.find((a) => !a.startsWith("-") && a.includes("s"));
+    const files = args.filter((a) => a !== script && !a.startsWith("-"));
+    const src = files.length ? (() => { const r = this.readFileLines(files[0]); return "err" in r ? null : r; })() : this.lines(stdin);
+    if (src === null) return `sed: no se puede leer ${files[0]}`;
+    const m = (script ?? "").match(/^s(.)(.*?)\1(.*?)\1([g]?)$/);
+    if (!m) return "sed: sólo se admite la forma s/patrón/reemplazo/[g]";
+    const [, , pat, rep, g] = m;
+    let re: RegExp;
+    try { re = new RegExp(pat, g ? "g" : ""); } catch { return `sed: patrón inválido: ${pat}`; }
+    return src.map((l) => l.replace(re, rep)).join("\n");
+  }
+
+  private cmd_cut(args: string[], stdin: string): string {
+    let delim = "\t";
+    let fieldSpec = "";
+    const files: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a.startsWith("-d")) delim = a.length > 2 ? a.slice(2) : args[++i] ?? "\t";
+      else if (a.startsWith("-f")) fieldSpec = a.length > 2 ? a.slice(2) : args[++i] ?? "";
+      else if (!a.startsWith("-")) files.push(a);
+    }
+    const src = files.length ? (() => { const r = this.readFileLines(files[0]); return "err" in r ? null : r; })() : this.lines(stdin);
+    if (src === null) return `cut: ${files[0]}: No existe el archivo o el directorio`;
+    const wantFrom = fieldSpec.includes("-") ? parseInt(fieldSpec, 10) : null; // "2-" desde 2
+    const wantList = fieldSpec.split(",").map((n) => parseInt(n, 10)).filter((n) => !isNaN(n));
+    return src
+      .map((line) => {
+        const parts = line.split(delim);
+        if (wantFrom !== null && /-$/.test(fieldSpec)) return parts.slice(wantFrom - 1).join(delim);
+        const picked = wantList.map((n) => parts[n - 1] ?? "").filter((_, i) => wantList[i] !== undefined);
+        return picked.join(delim);
+      })
+      .join("\n");
+  }
+
+  private cmd_tr(args: string[], stdin: string): string {
+    const del = args.some((a) => a === "-d");
+    const sets = args.filter((a) => !a.startsWith("-"));
+    const set1 = expandTrSet(sets[0] ?? "");
+    if (del) {
+      const drop = new Set(set1);
+      return stdin.split("").filter((c) => !drop.has(c)).join("");
+    }
+    const set2 = expandTrSet(sets[1] ?? "");
+    const map = new Map<string, string>();
+    for (let i = 0; i < set1.length; i++) map.set(set1[i], set2[Math.min(i, set2.length - 1)] ?? set1[i]);
+    return stdin.split("").map((c) => map.get(c) ?? c).join("");
   }
 
   private execFile(token: string): string {
@@ -547,6 +791,10 @@ export class Shell {
       "  leer       : cat  bat  less  head  tail  (tail -n 5)",
       "  buscar     : grep  grep -r  rg  find  fd",
       "  procesar   : | (pipe)  sort  uniq -c  wc -l  awk '{print $NF}'  > archivo",
+      "  texto      : sed 's/a/b/'  cut -d' ' -f2  tr 'a-z' 'A-Z'  base64 -d",
+      "  procesos   : ps aux  top  kill <PID>  pkill <nombre>",
+      "  red        : ss -tlnp  netstat -tlnp  curl <host:puerto>",
+      "  forense    : file  tar -xzf  tar -tzf  sha256sum",
       "  archivos   : mkdir  touch  rm  cp  mv  echo texto > archivo",
       "  permisos   : ls -l  chmod +x  ./archivo",
       "  privilegios: sudo -l  sudo <comando>",
@@ -561,6 +809,8 @@ export const COMMANDS = [
   "pwd", "whoami", "id", "hostname", "uname", "date", "env", "printenv", "which", "echo",
   "ls", "cd", "tree", "cat", "bat", "less", "more", "head", "tail",
   "grep", "rg", "find", "fd", "sort", "uniq", "wc", "awk",
+  "sed", "cut", "tr", "base64", "sha256sum", "file", "tar",
+  "ps", "top", "kill", "pkill", "ss", "netstat", "curl", "wget",
   "chmod", "mkdir", "touch", "rm", "cp", "mv", "sudo",
   "clear", "help", "man", "tldr", "history", "mission", "exit",
 ];
@@ -568,4 +818,18 @@ export const COMMANDS = [
 function globToRe(glob: string): RegExp {
   const re = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
   return new RegExp(`^${re}$`, "i");
+}
+
+// expande sets de tr: rangos como a-z / A-Z / 0-9, el resto literal.
+function expandTrSet(s: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    if (s[i + 1] === "-" && i + 2 < s.length) {
+      const start = s.charCodeAt(i);
+      const end = s.charCodeAt(i + 2);
+      for (let c = start; c <= end; c++) out.push(String.fromCharCode(c));
+      i += 2;
+    } else out.push(s[i]);
+  }
+  return out;
 }

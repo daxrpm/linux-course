@@ -53,5 +53,55 @@ check("completa comando 'gr' -> grep", sh.completions("gr").includes("grep"));
 check("completa ruta en /opt/estacion", sh.completions("cd /opt/estacion/log").some((c) => c.includes("logs")));
 check("completa archivos del home", sh.completions("cat recup").some((c) => c.includes("recuperar.sh")));
 
+console.log("── comodines (glob) ──");
+sh.exec("cd /opt/estacion/bitacora");
+check("cat entrada-*.txt lee todas las entradas", run("cat entrada-*.txt").includes("VSBX{MAPA_DE_LA_ESTACION}"));
+sh.exec("cd ~");
+
+console.log("── ACTO II · nivel 7 (procesos) ──");
+check("ps aux muestra el proceso intruso", run("ps aux").includes("minero-x"));
+check("ps | grep minero filtra al intruso", run("ps aux | grep minero").includes("6626"));
+check("kill sin PID válido da error", run("kill 99999").includes("No existe el proceso"));
+run("kill 6626");
+check("tras kill, ps ya no muestra minero-x", !run("ps aux").includes("minero-x"));
+check("kill deja archivo con flag 7", run("cat ~/proceso-eliminado.txt").includes("VSBX{PROCESO_NEUTRALIZADO}"));
+
+console.log("── ACTO II · nivel 8 (red) ──");
+check("ss -tlnp muestra el puerto 4444", run("ss -tlnp").includes("127.0.0.1:4444"));
+check("curl localhost:4444 trae flag 8", run("curl localhost:4444").includes("VSBX{BALIZA_SILENCIADA}"));
+check("curl a otro puerto rechaza", run("curl 127.0.0.1:8080").includes("refused"));
+
+console.log("── ACTO II · nivel 9 (persistencia + base64) ──");
+const cron = run("cat /etc/cron.d/refuerzo");
+check("cron.d/refuerzo existe con base64", cron.includes("base64 -d"));
+const b64 = cron.split("operador echo ")[1].split(" |")[0];
+check("base64 -d decodifica la flag 9", run(`echo ${b64} | base64 -d`).includes("VSBX{PERSISTENCIA_ERRADICADA}"));
+run("rm /etc/cron.d/refuerzo");
+check("rm elimina la persistencia", run("cat /etc/cron.d/refuerzo").includes("No existe"));
+
+console.log("── ACTO II · nivel 10 (forense) ──");
+check("file identifica el tar.gz", run("file /var/tmp/botin.tar.gz").includes("gzip"));
+sh.exec("cd /var/tmp");
+check("tar -tzf lista el contenido", run("tar -tzf botin.tar.gz").includes("manifiesto.sha256"));
+run("tar -xzf botin.tar.gz");
+check("tar -xzf extrae evidencia-02.txt", run("ls").includes("evidencia-02.txt"));
+const manifiesto = run("cat manifiesto.sha256");
+const hash02 = run("sha256sum evidencia-02.txt").split("  ")[0];
+check("sha256sum de evidencia-02 coincide con el manifiesto", manifiesto.includes(hash02));
+check("evidencia auténtica (02) trae flag 10", run("cat evidencia-02.txt").includes("VSBX{EVIDENCIA_ASEGURADA}"));
+sh.exec("cd ~");
+
+console.log("── ACTO II · nivel 11 (cirugía de texto) ──");
+check("tr restaura mayúsculas y guion (flag 11)", run("cat /opt/estacion/comms/auxilio.txt | tr 'a-z-' 'A-Z_'").includes("VSBX{MENSAJE_RESTAURADO}"));
+check("sed sustituye guion por guion bajo", run("echo a-b-c | sed 's/-/_/g'") === "a_b_c");
+check("cut extrae campo por delimitador", run("echo uno:dos:tres | cut -d: -f2") === "dos");
+
+console.log("── ACTO II · nivel 12 (blindaje final) ──");
+const beforePatch = run("sudo /opt/estacion/bin/verificar-parche");
+check("verificar-parche exige el parche antes de darlo", !beforePatch.includes("VSBX{ESTACION_BLINDADA}"));
+run("echo 'blindaje=activo' > ~/parche.conf");
+check("parche.conf escrito con redirección", run("cat ~/parche.conf").includes("blindaje=activo"));
+check("verificar-parche entrega flag 12 con todo limpio", run("sudo /opt/estacion/bin/verificar-parche").includes("VSBX{ESTACION_BLINDADA}"));
+
 console.log(`\nRESULTADO: ${pass} pasadas, ${fail} fallidas`);
 if (fail > 0) process.exit(1);
