@@ -8,16 +8,27 @@
 # Es IDEMPOTENTE: puedes correrlo las veces que quieras. Reusa las contraseñas
 # ya generadas (workshop-creds.txt) para no cambiarlas entre corridas.
 #
-# Uso:   sudo ./infra/setup-vps.sh [N_ASISTENTES]
+# Uso:   sudo ./infra/setup-vps.sh [N_ASISTENTES] [--recreate|--fresh]
 #        sudo N=15 BASE_PORT=2200 ./infra/setup-vps.sh
 set -euo pipefail
 
 # ── configuración ───────────────────────────────────────────────────────────
-N="${1:-${N:-15}}"                       # número de asistentes
+N="${N:-15}"                             # número de asistentes
+RECREATE=0
+FRESH=0
+for arg in "$@"; do
+  case "$arg" in
+    --recreate) RECREATE=1 ;;
+    --fresh) RECREATE=1; FRESH=1 ;;
+    ''|*[!0-9]*) printf 'argumento desconocido: %s\n' "$arg" >&2; exit 1 ;;
+    *) N="$arg" ;;
+  esac
+done
 BASE_PORT="${BASE_PORT:-2200}"           # el asistente i usa el puerto BASE_PORT+i
 IMAGE="vsandbox-ctf:latest"
 MEM_LIMIT="${MEM_LIMIT:-256m}"
 PIDS_LIMIT="${PIDS_LIMIT:-200}"
+CPU_LIMIT="${CPU_LIMIT:-0.75}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CREDS_FILE="${REPO_ROOT}/workshop-creds.txt"
 ENV_FILE="${REPO_ROOT}/.workshop-creds.env"   # máquina-legible, para reusar passwords
@@ -51,14 +62,14 @@ install_deps() {
 # ── 2. firewall (idempotente) ───────────────────────────────────────────────
 configure_firewall() {
   log "configurando firewall (ufw)..."
-  ufw --force reset >/dev/null 2>&1 || true
   ufw default deny incoming  >/dev/null
   ufw default allow outgoing >/dev/null
   ufw allow OpenSSH          >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null
+  local first=$(( BASE_PORT + 1 ))
   local last=$(( BASE_PORT + N ))
-  ufw allow "${BASE_PORT}:${last}/tcp" >/dev/null
+  ufw allow "${first}:${last}/tcp" >/dev/null
   ufw --force enable >/dev/null
-  log "firewall activo: 22 (admin) + ${BASE_PORT}-${last} (asistentes)."
+  log "firewall activo: 22 (admin) + ${first}-${last} (asistentes)."
 }
 
 # ── 3. imagen del CTF ───────────────────────────────────────────────────────
@@ -84,11 +95,20 @@ create_containers() {
     name="estacion-$(printf '%02d' "$i")"
     port=$(( BASE_PORT + i ))
     pw="${PW[$name]:-$(gen_pw)}"; PW["$name"]="$pw"
+    if docker container inspect "$name" >/dev/null 2>&1 && [[ "$RECREATE" -eq 0 ]]; then
+      docker start "$name" >/dev/null 2>&1 || true
+      printf '  %s  puerto %s  (reutilizado; progreso intacto)\n' "$name" "$port"
+      continue
+    fi
     docker rm -f "$name" >/dev/null 2>&1 || true
+    if [[ "$FRESH" -eq 1 ]]; then docker volume rm -f "${name}-home" >/dev/null 2>&1 || true; fi
+    docker volume create "${name}-home" >/dev/null
     docker run -d --name "$name" --hostname "$name" \
       --restart unless-stopped \
       -p "${port}:22" \
-      --memory="$MEM_LIMIT" --pids-limit="$PIDS_LIMIT" \
+      --memory="$MEM_LIMIT" --cpus="$CPU_LIMIT" --pids-limit="$PIDS_LIMIT" \
+      --tmpfs /tmp:rw,nosuid,nodev,size=32m --tmpfs /run:rw,nosuid,nodev,size=16m \
+      -v "${name}-home:/home/operador" \
       --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID \
       --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=AUDIT_WRITE --cap-add=SETPCAP \
       --cap-add=SYS_CHROOT --cap-add=KILL \
@@ -122,7 +142,7 @@ write_creds() {
 }
 
 # ── main ────────────────────────────────────────────────────────────────────
-log "preparando VPS para ${N} asistentes (puertos ${BASE_PORT}-$((BASE_PORT+N)))..."
+log "preparando VPS para ${N} asistentes (puertos $((BASE_PORT+1))-$((BASE_PORT+N)))..."
 install_deps
 configure_firewall
 build_image

@@ -5,6 +5,18 @@
 set -euo pipefail
 
 USER_NAME="${MISSION_USER:-operador}"
+HOME_DIR="/home/${USER_NAME}"
+WORLD_FILE="${MISSION_WORLD:-/opt/mission/station.json}"
+BEACON_PORT="$(jq -r '.threat.beaconPort' "$WORLD_FILE")"
+
+seed_home() {
+  if [[ ! -e "${HOME_DIR}/.vsandbox-seeded" ]]; then
+    cp -a /opt/mission/home-seed/. "${HOME_DIR}/"
+    chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}"
+    touch "${HOME_DIR}/.vsandbox-seeded"
+    chown "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.vsandbox-seeded"
+  fi
+}
 
 # ── Acto II: implantes del intruso que el operador debe cazar ────────────────
 #   - minero-x: proceso a segundo plano (nivel 7). Al matarlo deja su rastro.
@@ -14,10 +26,11 @@ start_implants() {
     su - "$USER_NAME" -c 'nohup /opt/estacion/bin/minero-x >/dev/null 2>&1 &' || true
   fi
   if command -v ncat >/dev/null 2>&1 && [[ -f /opt/estacion/comms/.beacon-http ]]; then
-    su - "$USER_NAME" -c 'nohup ncat -lk 127.0.0.1 4444 --sh-exec "cat /opt/estacion/comms/.beacon-http" >/dev/null 2>&1 &' || true
+    su - "$USER_NAME" -c "nohup ncat -lk 127.0.0.1 ${BEACON_PORT} --sh-exec 'cat /opt/estacion/comms/.beacon-http' >/dev/null 2>&1 &" || true
   fi
 }
 
+seed_home
 start_implants
 
 if [[ "${MISSION_MODE:-local}" == "vps" ]]; then

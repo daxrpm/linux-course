@@ -4,13 +4,18 @@
 set -euo pipefail
 
 LEVELS_FILE="${1:-/opt/mission/levels.json}"
+WORLD_FILE="${2:-/opt/mission/station.json}"
 USER_NAME="${MISSION_USER:-operador}"
 HOME_DIR="/home/${USER_NAME}"
 
 flag() { jq -r --argjson i "$1" '.levels[$i].flag' "$LEVELS_FILE"; }
 F0=$(flag 0); F1=$(flag 1); F2=$(flag 2); F3=$(flag 3); F5=$(flag 5); F6=$(flag 6)
 F7=$(flag 7); F8=$(flag 8); F9=$(flag 9); F10=$(flag 10); F11=$(flag 11); F12=$(flag 12)
-ATTACKER_IP="10.13.37.66"   # la IP que el operador debe descubrir en el nivel PIPES
+ATTACKER_IP=$(jq -r '.threat.attackerIp' "$WORLD_FILE")
+BEACON_PORT=$(jq -r '.threat.beaconPort' "$WORLD_FILE")
+SYSTEM_LOG_LINES=$(jq -r '.fixtures.systemLogLines' "$WORLD_FILE")
+ACCESS_NOISE_LINES=$(jq -r '.fixtures.accessNoiseLines' "$WORLD_FILE")
+ACCESS_ATTACK_LINES=$(jq -r '.fixtures.accessAttackLines' "$WORLD_FILE")
 
 echo "[plant] construyendo la estación para el usuario '${USER_NAME}'..."
 
@@ -51,7 +56,7 @@ EOF
 # ── Nivel 2: log gigante; la flag va al final ───────────────────────────────
 mkdir -p /opt/estacion/logs
 {
-  for i in $(seq 1 4000); do
+  for i in $(seq 1 "$SYSTEM_LOG_LINES"); do
     printf '2026-07-16T06:%02d:%02d sistema INFO ciclo %d ok\n' \
       $(( (i/60)%60 )) $(( i%60 )) "$i"
   done
@@ -72,16 +77,16 @@ EOF
 
 # ── Nivel 4: log de accesos; 10.13.37.66 es el que más insiste ──────────────
 {
-  ips_ruido=(192.168.0.5 172.16.4.9 10.0.0.23 45.61.7.2 190.22.8.14 8.8.4.4 10.13.37.66)
+  ips_ruido=(192.168.0.5 172.16.4.9 10.0.0.23 45.61.7.2 190.22.8.14 8.8.4.4 "$ATTACKER_IP")
   # ruido variado
-  for i in $(seq 1 260); do
+  for i in $(seq 1 "$ACCESS_NOISE_LINES"); do
     ip=${ips_ruido[$((RANDOM % ${#ips_ruido[@]}))]}
     if (( RANDOM % 4 == 0 )); then est="EXITO"; else est="FALLO"; fi
     printf '2026-07-16T05:%02d:%02d sshd %s login usuario=admin desde %s\n' \
       $((RANDOM%60)) $((RANDOM%60)) "$est" "$ip"
   done
   # el atacante insiste: muchos FALLO extra desde la misma IP
-  for i in $(seq 1 90); do
+  for i in $(seq 1 "$ACCESS_ATTACK_LINES"); do
     printf '2026-07-16T05:%02d:%02d sshd FALLO login usuario=root desde %s\n' \
       $((RANDOM%60)) $((RANDOM%60)) "$ATTACKER_IP"
   done
@@ -122,7 +127,7 @@ chown root:root /opt/estacion/bin/recuperar-root
 #    (lo lanza entrypoint) y, al recibir kill, deja un rastro con la flag. ─────
 cat > /opt/estacion/bin/minero-x <<EOF
 #!/usr/bin/env bash
-# implante simulado del intruso 10.13.37.66 — este es el proceso a cazar (nivel 7).
+# implante simulado del intruso ${ATTACKER_IP} — este es el proceso a cazar (nivel 7).
 # al recibir una señal de terminación deja su rastro con la flag en el home.
 trap 'printf "Proceso \$\$ (minero-x) terminado.\nEl intruso dejo de consumir CPU. Rastro recuperado:\n\n    ${F7}\n" > "\$HOME/proceso-eliminado.txt"; exit 0' TERM INT
 while true; do sleep 3; done
@@ -130,21 +135,21 @@ EOF
 chmod 755 /opt/estacion/bin/minero-x
 chown "${USER_NAME}:${USER_NAME}" /opt/estacion/bin/minero-x
 
-# ── Nivel 8: baliza. Un servicio HTTP mínimo en 127.0.0.1:4444 (lo levanta
+# ── Nivel 8: baliza. Un servicio HTTP mínimo en el puerto del contrato (lo levanta
 #    entrypoint con ncat) devuelve el beacon con la flag. ─────────────────────
 mkdir -p /opt/estacion/comms
 printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n' \
 "── BALIZA V-SANDBOX · canal encubierto ──
-estado: ACTIVA — exfiltrando telemetria a 10.13.37.66
+estado: ACTIVA — exfiltrando telemetria a ${ATTACKER_IP}
 operador: si estas leyendo esto, encontraste mi puerto.
 beacon: ${F8}" > /opt/estacion/comms/.beacon-http
 
 # ── Nivel 9: persistencia por cron con la carga útil en base64 ──────────────
 PAYLOAD=$(printf '%s\n' \
-  "# implante de persistencia del intruso 10.13.37.66" \
+  "# implante de persistencia del intruso ${ATTACKER_IP}" \
   "# si estas leyendo esto, decodificaste mi refuerzo. bien jugado, operador." \
   "# ${F9}" \
-  "nohup /opt/estacion/bin/minero-x >/dev/null 2>&1 &" | base64 -w0)
+    "nohup /opt/estacion/bin/minero-x --stratum ${ATTACKER_IP}:${BEACON_PORT} >/dev/null 2>&1 &" | base64 -w0)
 cat > /etc/cron.d/refuerzo <<EOF
 # refuerzo automatico de sesion — generado por el sistema (NO TOCAR)
 SHELL=/bin/bash
