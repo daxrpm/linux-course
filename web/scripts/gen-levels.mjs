@@ -17,6 +17,7 @@ const banner = `// AUTO-GENERADO por scripts/gen-levels.mjs — NO editar a mano
 const body = `${banner}
 export interface Level {
   id: number;
+  act: number;
   codename: string;
   title: string;
   story: string;
@@ -33,7 +34,18 @@ export interface MissionMeta {
   flag_prefix: string;
 }
 
+export interface Act {
+  id: number;
+  codename: string;
+  title: string;
+  intro: string;
+}
+
 export const mission: MissionMeta = ${JSON.stringify(data.mission, null, 2)};
+
+export const acts: Act[] = ${JSON.stringify(data.acts ?? [], null, 2)};
+
+export const interlude: string = ${JSON.stringify(data.interlude ?? "")};
 
 export const outro: string = ${JSON.stringify(data.outro)};
 

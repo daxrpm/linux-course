@@ -5,9 +5,25 @@
     "intro": "Eres el nuevo operador de la estación V-Sandbox. El sistema reporta anomalías y el acceso root está bloqueado. Tu misión: diagnostica, investiga y recupera el control total antes de que la estación entre en apagado. Todo desde la terminal.",
     "flag_prefix": "VSBX"
   },
+  "acts": [
+    {
+      "id": 1,
+      "codename": "FUNDAMENTOS",
+      "title": "Recupera la Estación",
+      "intro": "La estación V-Sandbox pide auxilio. Sus sistemas fallan y el acceso root está bloqueado. Aprende a moverte por la terminal y recupera el control, módulo por módulo."
+    },
+    {
+      "id": 2,
+      "codename": "CAZA",
+      "title": "Caza al Intruso",
+      "intro": "Recuperaste el control... pero la anomalía no fue un accidente. El atacante 10.13.37.66 sigue dentro: dejó procesos, balizas y trampas de persistencia. Ahora eres tú quien lo caza. Nivel intermedio: procesos, red, forense y blindaje."
+    }
+  ],
+  "interlude": "Root restaurado. Por un instante todo parece en orden... hasta que SANDBOX detecta un proceso desconocido devorando la CPU y una conexión saliendo de la estación. La IP 10.13.37.66 — el mismo que insistía en el registro — nunca se fue. La operación no terminó. Ahora empieza la caza.",
   "levels": [
     {
       "id": 0,
+      "act": 1,
       "codename": "ENLACE",
       "title": "Enlace establecido",
       "story": "Acabas de conectarte a la estación por SSH. Estás dentro. Lo primero que hace un buen operador es orientarse: ¿quién soy?, ¿dónde estoy? El sistema te dejó un archivo de bienvenida... pero está oculto.",
@@ -21,6 +37,7 @@
     },
     {
       "id": 1,
+      "act": 1,
       "codename": "RECONOCIMIENTO",
       "title": "Mapa de la estación",
       "story": "Para arreglar la estación primero hay que conocerla. Los sistemas viven bajo /opt/estacion. La bitácora de operaciones guarda entradas numeradas; una de ellas tiene tu siguiente código de acceso.",
@@ -34,6 +51,7 @@
     },
     {
       "id": 2,
+      "act": 1,
       "codename": "REGISTRO",
       "title": "El registro interminable",
       "story": "El sistema dejó un log gigante con miles de líneas. Abrirlo entero es de novatos. Un operador va directo a lo que importa: el final del archivo, donde quedó registrada la última anomalía... y una flag.",
@@ -47,6 +65,7 @@
     },
     {
       "id": 3,
+      "act": 1,
       "codename": "BUSQUEDA",
       "title": "La credencial filtrada",
       "story": "Alguien dejó una credencial olvidada en algún punto del sistema. Está en un archivo perdido entre cientos de carpetas de /opt/estacion. Buscar a mano tomaría horas. Para eso existe la búsqueda recursiva.",
@@ -60,6 +79,7 @@
     },
     {
       "id": 4,
+      "act": 1,
       "codename": "PIPES",
       "title": "El superpoder",
       "story": "El log de accesos tiene miles de intentos de conexión fallidos. Uno solo de todos esos es el atacante que insistió una y otra vez. ¿Vas a contar a mano? No. Vas a encadenar comandos con tuberías (pipes) y dejar que la máquina haga el trabajo. Esto es el corazón de Linux — y sí, esto es justo lo que le pedirías a una IA... pero hoy vas a ENTENDER qué hace.",
@@ -74,6 +94,7 @@
     },
     {
       "id": 5,
+      "act": 1,
       "codename": "PERMISOS",
       "title": "Permiso denegado",
       "story": "Encontraste el script que reinicia los sistemas de la estación: recuperar.sh, en tu home. Pero al intentar ejecutarlo... 'Permiso denegado'. En Linux, un archivo no se ejecuta solo porque exista: necesita el permiso de ejecución. Entender esto es entender la mitad de la seguridad en Linux.",
@@ -88,9 +109,10 @@
     },
     {
       "id": 6,
+      "act": 1,
       "codename": "ROOT",
       "title": "Control total",
-      "story": "Última fase. Para recuperar la estación por completo necesitas privilegios de root — el superusuario, el que puede TODO. Un operador nunca es root todo el tiempo (sería peligroso), sino que eleva privilegios solo cuando lo necesita, con sudo. Descubre qué te permitieron ejecutar como root y hazlo. Piensa como root.",
+      "story": "Última fase del Acto I. Para recuperar la estación por completo necesitas privilegios de root — el superusuario, el que puede TODO. Un operador nunca es root todo el tiempo (sería peligroso), sino que eleva privilegios solo cuando lo necesita, con sudo. Descubre qué te permitieron ejecutar como root y hazlo. Piensa como root.",
       "objective": "Averigua qué comandos puedes ejecutar como root con sudo, y ejecuta el de recuperación para tomar control total.",
       "hints": [
         "Pregúntale al sistema qué puedes hacer como root: sudo -l",
@@ -98,7 +120,96 @@
       ],
       "commands": ["sudo -l", "sudo", "id"],
       "flag": "VSBX{ROOT_ACCESS_GRANTED}"
+    },
+    {
+      "id": 7,
+      "act": 2,
+      "codename": "INTRUSO",
+      "title": "El proceso fantasma",
+      "story": "Root recuperado, pero SANDBOX no está tranquila: algo devora la CPU. Un proceso que tú no lanzaste corre en segundo plano con un nombre sospechoso. Un operador que caza intrusos primero LOS VE: lista los procesos, identifica al impostor y termínalo.",
+      "objective": "Lista los procesos, encuentra el proceso malicioso que consume CPU y mátalo por su PID. Al morir dejará un archivo con la flag en tu home.",
+      "hints": [
+        "Lista todos los procesos con su uso de CPU: ps aux",
+        "Filtra al sospechoso (consume mucha CPU, nombre raro): ps aux | grep minero",
+        "Mátalo por su PID (la 2ª columna): kill <PID>. Luego lee: cat ~/proceso-eliminado.txt"
+      ],
+      "commands": ["ps aux", "grep", "kill", "top", "cat"],
+      "flag": "VSBX{PROCESO_NEUTRALIZADO}"
+    },
+    {
+      "id": 8,
+      "act": 2,
+      "codename": "BALIZA",
+      "title": "La baliza silenciosa",
+      "story": "El intruso no solo consumía recursos: había abierto un puerto para hablar con el exterior — una baliza que filtra datos. En Linux, los puertos abiertos se ven con un comando. Descubre en qué puerto escucha y ábrelo tú mismo para leer qué está transmitiendo.",
+      "objective": "Averigua qué puerto local tiene un servicio escuchando (LISTEN) y consúltalo con curl para leer el mensaje de la baliza. Ahí está la flag.",
+      "hints": [
+        "Mira los puertos en escucha: ss -tlnp   (verás algo escuchando en 127.0.0.1:4444)",
+        "Habla con ese puerto: curl localhost:4444  (o curl 127.0.0.1:4444)"
+      ],
+      "commands": ["ss -tlnp", "netstat -tlnp", "curl"],
+      "flag": "VSBX{BALIZA_SILENCIADA}"
+    },
+    {
+      "id": 9,
+      "act": 2,
+      "codename": "PERSISTENCIA",
+      "title": "El que vuelve",
+      "story": "Matas al proceso y regresa. Silencias la baliza y reaparece. El intruso dejó PERSISTENCIA: una tarea programada (cron) que lo revive. Y para esconderse, escondió su carga útil en base64. Decodifícala para entender qué hace, y luego elimina la tarea para cortarle el regreso.",
+      "objective": "Lee la tarea programada en /etc/cron.d/refuerzo, decodifica su carga base64 para revelar la flag, y elimina el archivo del cron.",
+      "hints": [
+        "Lee la tarea: cat /etc/cron.d/refuerzo   (verás una cadena rara en base64)",
+        "Decodifícala: echo '<cadena>' | base64 -d   (ahí sale la flag y qué hacía)",
+        "Corta la persistencia borrando la tarea: rm /etc/cron.d/refuerzo"
+      ],
+      "commands": ["cat", "base64 -d", "rm", "|"],
+      "flag": "VSBX{PERSISTENCIA_ERRADICADA}"
+    },
+    {
+      "id": 10,
+      "act": 2,
+      "codename": "FORENSE",
+      "title": "El botín empaquetado",
+      "story": "El intruso dejó un paquete comprimido con lo que pensaba robar: /var/tmp/botin.tar.gz. Adentro hay varios archivos, pero solo uno es la evidencia auténtica; los demás son señuelos. Un buen forense no confía en los nombres: verifica la integridad con hashes. Extrae el botín y usa el manifiesto de hashes para saber cuál archivo es el real.",
+      "objective": "Identifica el tipo de /var/tmp/botin.tar.gz, extráelo, y usa sha256sum contra el manifiesto para hallar el archivo auténtico. Ese archivo contiene la flag.",
+      "hints": [
+        "Confirma qué es y extráelo: file /var/tmp/botin.tar.gz  ·  tar -xzf /var/tmp/botin.tar.gz",
+        "Mira el manifiesto y saca los hashes de los archivos: cat manifiesto.sha256  ·  sha256sum evidencia-*.txt",
+        "El archivo cuyo hash COINCIDE con el manifiesto es el auténtico: ábrelo con cat."
+      ],
+      "commands": ["file", "tar -xzf", "tar -tzf", "sha256sum", "cat"],
+      "flag": "VSBX{EVIDENCIA_ASEGURADA}"
+    },
+    {
+      "id": 11,
+      "act": 2,
+      "codename": "CIRUGIA",
+      "title": "Cirugía de texto",
+      "story": "SANDBOX interceptó el último mensaje que el intruso intentó sacar, pero llegó saboteado: en minúsculas y con los guiones cambiados para que no se entienda. No necesitas re-teclearlo a mano: Linux tiene bisturís para el texto. Con una sola transformación puedes restaurarlo a su forma original.",
+      "objective": "El mensaje en /opt/estacion/comms/auxilio.txt está saboteado (minúsculas y guiones). Restáuralo a MAYÚSCULAS y guiones bajos con tr. El texto restaurado es la flag.",
+      "hints": [
+        "Míralo: cat /opt/estacion/comms/auxilio.txt   (verás algo como vsbx{mensaje-restaurado})",
+        "Traduce letras a mayúscula y el guion a guion bajo de una sola pasada: cat auxilio.txt | tr 'a-z-' 'A-Z_'",
+        "Otras herramientas de texto útiles aquí: sed 's/-/_/g' y cut -d'{' -f2 (pruébalas para entenderlas)."
+      ],
+      "commands": ["cat", "tr", "sed", "cut", "|"],
+      "flag": "VSBX{MENSAJE_RESTAURADO}"
+    },
+    {
+      "id": 12,
+      "act": 2,
+      "codename": "PARCHE",
+      "title": "Blindaje final",
+      "story": "Cazaste el proceso, silenciaste la baliza, cortaste la persistencia y aseguraste la evidencia. Falta blindar la estación para que el intruso no vuelva jamás. Escribe tú mismo el archivo de configuración del blindaje (con redirección) y corre el verificador: solo dará luz verde si de verdad limpiaste todo lo anterior.",
+      "objective": "Crea ~/parche.conf con la línea blindaje=activo (usa echo con redirección >), y ejecuta sudo /opt/estacion/bin/verificar-parche. Si el proceso intruso está muerto, la persistencia eliminada y el parche escrito, te dará la flag final.",
+      "hints": [
+        "Escribe la configuración del blindaje: echo 'blindaje=activo' > ~/parche.conf",
+        "Comprueba que quedó bien: cat ~/parche.conf",
+        "Aplica y verifica el parche: sudo /opt/estacion/bin/verificar-parche   (te dirá si falta neutralizar algo del Acto II)"
+      ],
+      "commands": ["echo >", ">>", "chmod +x", "./script", "sudo"],
+      "flag": "VSBX{ESTACION_BLINDADA}"
     }
   ],
-  "outro": "Estación recuperada. Pasaste de no saber ni entrar por SSH a tomar control root de un sistema Linux. Esto es solo la puerta: ahora sabes navegar, leer, buscar, encadenar comandos con pipes, manejar permisos y elevar privilegios. Bienvenido a la terminal, operador. Think like a root."
+  "outro": "Estación blindada. No solo recuperaste el control: cazaste al intruso, cortaste su persistencia y aseguraste la evidencia. Pasaste de no saber entrar por SSH a navegar, leer, buscar, encadenar pipes, manejar permisos, escalar a root, inspeccionar procesos y red, hacer forense básico y operar como quien defiende un sistema de verdad. Bienvenido a la terminal, operador. Think like a root."
 }
