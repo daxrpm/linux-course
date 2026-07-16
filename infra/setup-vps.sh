@@ -35,6 +35,9 @@ CPU_LIMIT="${CPU_LIMIT:-0.35}"
 DOMAIN="${DOMAIN:-linux.daxrpm.dev}"
 EXPECTED_IP="${EXPECTED_IP:-116.203.68.65}"
 PUBLIC_HOST="${PUBLIC_HOST:-116.203.68.65}"
+# Hostname que verán los participantes en el comando SSH. Puede ser distinto
+# de PUBLIC_HOST, que se conserva para validaciones/operación del VPS.
+SSH_HOST="${SSH_HOST:-$DOMAIN}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CREDS_FILE="${REPO_ROOT}/workshop-creds.txt"
 ENV_FILE="${REPO_ROOT}/.workshop-creds.env"   # máquina-legible, para reusar passwords
@@ -48,6 +51,7 @@ die()  { printf '\033[38;5;203m[setup] error:\033[0m %s\n' "$*" >&2; exit 1; }
 [[ "$N" =~ ^[0-9]+$ && "$N" -ge 1 && "$N" -le 100 ]] || die "N inválido: $N (usa 1..100)"
 [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die "dominio inválido: $DOMAIN"
 [[ "$PUBLIC_HOST" =~ ^[A-Za-z0-9.:-]+$ ]] || die "host público inválido: $PUBLIC_HOST"
+[[ "$SSH_HOST" =~ ^[A-Za-z0-9.:-]+$ ]] || die "host SSH inválido: $SSH_HOST"
 
 # ── 1. dependencias del host (idempotente) ──────────────────────────────────
 install_deps() {
@@ -180,7 +184,7 @@ WORKSHOP_REPO_ROOT=${REPO_ROOT}
 WORKSHOP_COUNT=${N}
 WORKSHOP_BASE_PORT=${BASE_PORT}
 WORKSHOP_DOMAIN=${DOMAIN}
-WORKSHOP_PUBLIC_HOST=${PUBLIC_HOST}
+WORKSHOP_PUBLIC_HOST=${SSH_HOST}
 EOF
   chmod 600 "$WORKSHOP_CONFIG"
   install -m 0755 "${REPO_ROOT}/infra/workshopctl" /usr/local/sbin/vsandbox-workshop
@@ -194,6 +198,7 @@ write_creds() {
     echo "  WORKSHOP LINUX · V-SANDBOX  —  credenciales de acceso"
     echo "  Servidor: ${ip}     Asistentes: ${N}"
     echo "  Web: ${CONTROL_ORIGIN:-${CONTROL_ALLOWED_ORIGINS%%,*}}"
+    echo "  SSH: ${SSH_HOST}"
     echo "  Código para reclamar: ${CONTROL_CLAIM_CODE:-consulta /etc/vsandbox-control.env}"
     echo "==================================================================="
     echo
@@ -219,7 +224,7 @@ configure_firewall
 check_dns
 build_image
 log "instalando control plane y sincronizando pool..."
-CONTROL_ARGS=(--host "$PUBLIC_HOST" --count "$N" --base-port "$BASE_PORT" --origin "${CONTROL_ORIGIN:-https://${DOMAIN}}")
+CONTROL_ARGS=(--host "$SSH_HOST" --count "$N" --base-port "$BASE_PORT" --origin "${CONTROL_ORIGIN:-https://${DOMAIN}}")
 if [[ "$FRESH" -eq 1 ]]; then CONTROL_ARGS+=(--rotate-claim-code); fi
 "${REPO_ROOT}/infra/deploy-control-plane.sh" "${CONTROL_ARGS[@]}"
 if [[ "$WIPE_STATIONS" -eq 1 ]]; then
