@@ -5,6 +5,19 @@ espacial averiada y, nivel por nivel, aprenden a navegar, leer, buscar, encadena
 comandos con pipes, manejar permisos y escalar a root. Enfoque sysadmin/ciber,
 tono Mission Control, todo en español.
 
+La misión tiene **dos actos** y **13 niveles**:
+
+- **Acto I · FUNDAMENTOS (niveles 0–6):** recupera la estación desde cero — SSH,
+  navegación, lectura de logs, búsqueda, pipes, permisos y escalada a root.
+- **Acto II · CAZA AL INTRUSO (niveles 7–12, nivel intermedio):** el atacante
+  `10.13.37.66` nunca se fue. Ahora tú lo cazas: procesos (`ps`/`kill`), red
+  (`ss`/`curl`), persistencia por cron + `base64`, forense (`tar`/`sha256sum`),
+  cirugía de texto (`sed`/`cut`/`tr`) y un blindaje final verificado.
+
+La **web** envuelve todo en una **historia visual en ASCII** (cinemáticas de Tux y la
+estación: intro, una mini-escena por nivel, el interludio entre actos y el final),
+más una terminal simulada jugable idéntica a la real.
+
 ## Estructura
 
 ```
@@ -29,11 +42,14 @@ linux-course/
 ```bash
 cd web && npm install && npm run dev     # http://localhost:5178
 npm run build                            # -> web/dist (estático: Vercel, Pages, etc.)
+npm run test:shell                       # 44 tests deterministas del intérprete
 ```
 
-Cuenta la historia y trae una **terminal simulada** con el mismo mundo del CTF, para que
-practiquen los comandos reales sin instalar nada. Ideal para repasar fuera del workshop.
-Los niveles salen de `levels/levels.json` (fuente única). Ver [web/README.md](web/README.md).
+Cuenta la historia como **cinemáticas ASCII** (motor propio, ligero, sin WebGL: DOM +
+transforms de CSS) y trae una **terminal simulada** con el mismo mundo del CTF —
+incluidos los comandos del Acto II — para practicar sin instalar nada. Las escenas se
+ven una vez y se pueden re-ver desde el mapa (botón **▶ escena**). Los niveles salen de
+`levels/levels.json` (fuente única). Ver [web/README.md](web/README.md).
 
 ## Probar en tu máquina (Fedora)
 
@@ -72,6 +88,14 @@ Cada asistente recibe: `ssh operador@IP -p 22XX` + contraseña. Al entrar escrib
 
 ## Las flags (para ti, no para los asistentes)
 
-`VSBX{ENLACE_ESTABLECIDO}` · `VSBX{MAPA_DE_LA_ESTACION}` · `VSBX{REGISTRO_RECUPERADO}` ·
-`VSBX{CREDENCIAL_FILTRADA}` · `VSBX{10.13.37.66}` · `VSBX{PERMISOS_RESTAURADOS}` ·
-`VSBX{ROOT_ACCESS_GRANTED}`
+**Acto I:** `VSBX{ENLACE_ESTABLECIDO}` · `VSBX{MAPA_DE_LA_ESTACION}` ·
+`VSBX{REGISTRO_RECUPERADO}` · `VSBX{CREDENCIAL_FILTRADA}` · `VSBX{10.13.37.66}` ·
+`VSBX{PERMISOS_RESTAURADOS}` · `VSBX{ROOT_ACCESS_GRANTED}`
+
+**Acto II:** `VSBX{PROCESO_NEUTRALIZADO}` · `VSBX{BALIZA_SILENCIADA}` ·
+`VSBX{PERSISTENCIA_ERRADICADA}` · `VSBX{EVIDENCIA_ASEGURADA}` ·
+`VSBX{MENSAJE_RESTAURADO}` · `VSBX{ESTACION_BLINDADA}`
+
+> El Acto II necesita `ncat` en la imagen (baliza del nivel 8). Ya está en el Dockerfile.
+> El workshop en vivo de ~1 h cubre el Acto I; el Acto II queda como práctica para casa
+> o una segunda sesión.

@@ -121,3 +121,22 @@ Vuelve a tu setup. Muéstrales de dónde salió tu Linux bonito:
 - Si el ritmo se atrasa, los niveles 5 y 6 se pueden acelerar (tú los demuestras).
 - Mantén la energía alta: cada flag es una pequeña victoria, celébrala.
 - Recuerda: son principiantes. Repite, ve despacio, y que nadie se sienta tonto por preguntar.
+
+---
+
+## El Acto II — "Caza al Intruso" (para casa / sesión 2)
+
+Este guion cubre el **Acto I (niveles 0–6)**, que es lo que entra cómodo en 1 hora con
+principiantes. El **Acto II (niveles 7–12)** es de nivel **intermedio** y está pensado
+como **continuación para casa** (en la web, con las cinemáticas) o para una **segunda
+sesión**. No cambies el minuto a minuto de arriba por él.
+
+Cómo presentarlo en el cierre (0:53–1:00):
+> "Recuperaron la estación... pero el que causó la falla sigue dentro. En la web les
+> espera el **Acto II**: van a cazarlo. Procesos, puertos, persistencia, forense.
+> Es su siguiente reto — y ya tienen todo para lograrlo."
+
+Lo que enseña el Acto II (por si lo demuestras): `ps aux`/`kill` (nivel 7), `ss`/`curl`
+(8), `cron` + `base64 -d` (9), `tar`/`sha256sum` (10), `sed`/`cut`/`tr` (11) y un
+blindaje final con redirección + `sudo` (12). En el contenedor real, el proceso intruso
+y la baliza `:4444` ya están vivos al arrancar (los levanta `entrypoint.sh`).

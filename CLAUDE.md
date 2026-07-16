@@ -10,8 +10,14 @@ asistentes). Tema: "Domina la terminal desde cero".
 
 El workshop gira en torno a un **CTF narrativo**: _"Operación: Recupera la Estación"_.
 El asistente es el operador de una estación espacial averiada (V-SANDBOX) y, nivel por
-nivel, aprende Linux recuperándola: navegar, leer, buscar, pipes, permisos y escalar a
-root. Tono ligero, sysadmin/ciber suave, para principiantes. Mascota/hilo: **Tux**.
+nivel, aprende Linux recuperándola. Tono ligero, sysadmin/ciber suave, para principiantes.
+Mascota/hilo: **Tux**.
+
+Son **13 niveles en 2 actos**:
+- **Acto I · FUNDAMENTOS (0–6):** navegar, leer, buscar, pipes, permisos, escalar a root.
+- **Acto II · CAZA AL INTRUSO (7–12, intermedio):** el atacante del nivel PIPES
+  (`10.13.37.66`) dejó implantes; hay que cazarlo — procesos, red, persistencia (cron),
+  forense (tar/hashes), cirugía de texto y blindaje final.
 
 Se juega de dos formas equivalentes:
 1. **Por SSH** a un contenedor real (día del workshop / VPS).
@@ -49,10 +55,16 @@ pistas, comandos, flag). **Lo consumen los dos lados**:
 
 Si cambias un nivel, cámbialo en `levels.json` y ambos lados se actualizan.
 
-### Los 7 niveles (flags formato `VSBX{...}`)
-0 ENLACE (ssh/ls-a/cat) · 1 RECONOCIMIENTO (cd/ls-la) · 2 REGISTRO (tail/less) ·
+### Los 13 niveles (flags formato `VSBX{...}`)
+**Acto I:** 0 ENLACE (ssh/ls-a/cat) · 1 RECONOCIMIENTO (cd/ls-la) · 2 REGISTRO (tail/less) ·
 3 BÚSQUEDA (grep-r/rg/find) · 4 PIPES (sort|uniq-c — el momento "la IA te da el comando
 pero hay que entenderlo") · 5 PERMISOS (chmod +x) · 6 ROOT (sudo -l / sudo).
+**Acto II:** 7 INTRUSO (ps aux/kill) · 8 BALIZA (ss -tlnp/curl) · 9 PERSISTENCIA
+(cron + base64 -d/rm) · 10 FORENSE (file/tar -xzf/sha256sum) · 11 CIRUGIA (sed/cut/tr) ·
+12 PARCHE (echo >/chmod +x/sudo verificar-parche — capstone que exige haber limpiado 7 y 9).
+
+`levels.json` añade `act` por nivel, un bloque `acts` (título/intro por acto) y un
+`interlude` (cierre del Acto I). El generador y la web los consumen.
 
 ## La web (`web/`)
 
@@ -65,15 +77,24 @@ ASCII en canvas 2D (`components/Backdrop.tsx`).
 
 **Piezas clave:**
 - `src/lib/vfs.ts` — sistema de archivos virtual de la estación (réplica de `plant.sh`).
-- `src/lib/shell.ts` — mini-intérprete de comandos con pipes (`ls`, `cat`, `grep`, `tail`,
-  `awk`, `sort`, `uniq`, `chmod`, `sudo`, `mkdir/rm/cp/mv`, redirección `>`/`>>`,
-  autocompletado con TAB, etc.).
+  Incluye el mundo del Acto II: `/etc/cron.d/refuerzo`, `/var/tmp/botin.tar.gz` (nodo con
+  `pack`: contenido virtual que `tar` expande), `comms/auxilio.txt`, `bin/verificar-parche`.
+- `src/lib/shell.ts` — mini-intérprete con pipes y comodines (`*`). Además de los básicos:
+  `ps/top/kill`, `ss/netstat/curl`, `base64`, `sha256sum`, `file`, `tar`, `sed/cut/tr`.
+  La tabla de procesos vive en la instancia del Shell (matar `minero-x` escribe la flag 7).
+- `src/lib/b64.ts` y `src/lib/sha256.ts` — base64 y SHA-256 **puros** (misma salida que
+  coreutils), para que el forense/persistencia sean reales en el navegador.
 - `src/components/Terminal.tsx` — la terminal (comando `mission` completo, historial, TAB).
-- `src/ascii/*.txt` — arte ASCII de Tux (se importa con `?raw`, NO como template literal:
-  el arte tiene `` ` `` y `\` que rompen los template literals).
-- `src/data/story.ts` — diálogos por nivel (Tux ↔ SANDBOX, la IA de la estación).
-- `src/components/TuxStory.tsx` — arte de Tux + reproductor de diálogos.
-- `src/store/mission.ts` — estado (Zustand + persist), validación de flags client-side.
+- `src/ascii/*.txt` — arte ASCII (Tux + sprites de cinemáticas). Se importa con `?raw`, NO
+  como template literal (el arte tiene `` ` `` y `\`). `sprites.ts` los registra.
+- `src/lib/cinema.ts` + `src/components/Cinematic.tsx` — **motor de cinemáticas ASCII**
+  (declarativo: `Scene = Shot[]`; DOM + transforms de CSS, sin WebGL; saltable; respeta
+  `prefers-reduced-motion`). `src/cinematics/scenes.ts` define intro, mini-escena por
+  nivel, interludio y final. `CinematicHost.tsx` las orquesta (lee `cinematicKey`).
+- `src/data/story.ts` — diálogos por nivel + interludio (speakers TUX/SANDBOX/SISTEMA/INTRUSO).
+- `src/components/TuxStory.tsx` — arte de Tux + reproductor de diálogos (briefing por nivel).
+- `src/store/mission.ts` — estado (Zustand + persist), validación de flags, `seenCinematics`
+  (las escenas se ven una vez; re-visibles desde el mapa con **▶ escena**).
 
 **Comandos:**
 ```bash
@@ -81,7 +102,7 @@ cd web
 npm install
 npm run dev          # http://localhost:5178
 npm run build        # -> web/dist (estático: Vercel, Pages, etc.)
-npm run test:shell   # 21 tests deterministas del intérprete de la terminal
+npm run test:shell   # 44 tests deterministas del intérprete (Acto I + Acto II)
 ```
 
 **Flags de URL (dev):** `?phase=landing|mission|victory` fija la fase inicial (útil para
@@ -101,6 +122,13 @@ Un contenedor aislado por asistente (`--memory`, `--pids-limit`, `--cap-drop=ALL
 mínimas incl. `SYS_CHROOT`+`KILL` para sshd). El "root" del CTF vive dentro del
 contenedor; el VPS anfitrión nunca se toca. SSH endurecido, `ufw`, `fail2ban`.
 
+**Acto II en el contenedor:** `plant.sh` planta el cron (`/etc/cron.d/refuerzo`, payload
+base64), el botín (`/var/tmp/botin.tar.gz` con manifiesto sha256 real), el mensaje
+saboteado y `bin/verificar-parche` (root, en sudoers). `entrypoint.sh` arranca los
+implantes al iniciar: `minero-x` (proceso a cazar; su `trap` deja la flag 7 al matarlo) y
+la baliza `ncat` en `127.0.0.1:4444` (flag 8). Requiere `ncat` (ya en el Dockerfile). El
+proceso intruso usa `sleep` (no quema CPU del VPS): se caza por nombre, no por carga.
+
 ## Preferencias de Dax (IMPORTANTES — aprendidas a la mala)
 
 - **Verde, NUNCA amarillo/ámbar.** Paleta = verde GitHub (`#3fb950` / `#56d364`) sobre
@@ -114,7 +142,8 @@ contenedor; el VPS anfitrión nunca se toca. SSH endurecido, `ufw`, `fail2ban`.
 ## Convenciones
 
 - **Conventional commits** (`feat(web):`, `fix(infra):`, `docs:`, …). Commits modulares
-  por feature. Terminar el mensaje con `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+  por feature. Terminar el mensaje con la coautoría del modelo Claude que lo hizo
+  (`Co-Authored-By: Claude <noreply@anthropic.com>`).
 - Idioma del contenido: **español**.
 - Arte ASCII → archivos `.txt` importados con `?raw` (nunca template literals).
 
@@ -123,5 +152,6 @@ contenedor; el VPS anfitrión nunca se toca. SSH endurecido, `ufw`, `fail2ban`.
 El navegador del sandbox suele tener la pestaña `visibilityState: hidden`, lo que **pausa
 `requestAnimationFrame`**: three.js/framer no animan y los screenshots se cuelgan ahí.
 Por eso el contenido **ASCII/texto es la forma fiable de verificar** la web en este
-entorno: `get_page_text` lee el render real. Para lógica, `npm run test:shell` (21 tests).
-Lo visual/animado hay que confirmarlo en una pestaña visible (la de Dax).
+entorno: `get_page_text` lee el render real. Para lógica, `npm run test:shell` (44 tests).
+Lo visual/animado (cinemáticas, movimiento de sprites) hay que confirmarlo en una pestaña
+visible (la de Dax).
