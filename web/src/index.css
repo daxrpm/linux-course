@@ -17,15 +17,15 @@ body {
   margin: 0;
   overflow-x: hidden;
   background:
-    radial-gradient(1200px 700px at 50% -10%, rgba(53, 224, 127, 0.09), transparent 60%),
-    radial-gradient(900px 600px at 85% 110%, rgba(47, 224, 207, 0.06), transparent 55%),
-    #04080a;
+    radial-gradient(1200px 700px at 50% -10%, rgba(63, 185, 80, 0.10), transparent 60%),
+    radial-gradient(900px 600px at 85% 110%, rgba(45, 212, 191, 0.05), transparent 55%),
+    #06080b;
 }
 
 /* selección */
 ::selection {
-  background: rgba(53, 224, 127, 0.28);
-  color: #041008;
+  background: rgba(63, 185, 80, 0.30);
+  color: #06080b;
 }
 
 /* scrollbar */
@@ -90,21 +90,21 @@ body {
 
   .grid-floor {
     background-image:
-      linear-gradient(rgba(53, 224, 127, 0.06) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(53, 224, 127, 0.06) 1px, transparent 1px);
+      linear-gradient(rgba(63, 185, 80, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(63, 185, 80, 0.06) 1px, transparent 1px);
     background-size: 42px 42px;
   }
 }
 
 @layer utilities {
   .text-glow-green {
-    text-shadow: 0 0 20px rgba(53, 224, 127, 0.6);
+    text-shadow: 0 0 20px rgba(63, 185, 80, 0.6);
   }
   .text-glow-azure {
-    text-shadow: 0 0 18px rgba(47, 224, 207, 0.55);
+    text-shadow: 0 0 18px rgba(45, 212, 191, 0.5);
   }
   .text-glow-phos {
-    text-shadow: 0 0 14px rgba(77, 255, 155, 0.5);
+    text-shadow: 0 0 14px rgba(86, 211, 100, 0.55);
   }
   /* velo de scanlines para el look CRT (muy sutil) */
   .scanlines::after {

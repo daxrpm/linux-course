@@ -14,11 +14,11 @@ export default {
         ink: "#c2d8ca",
         inkdim: "#6f8a7b",
         inkbright: "#eafaf0",
-        // acento primario (verde reactor) — reemplaza al ámbar
-        green: { DEFAULT: "#35e07f", soft: "#82f4ac", deep: "#10a35a" },
-        // acento secundario (teal, frío)
-        azure: { DEFAULT: "#2fe0cf", soft: "#8df2e8", deep: "#12a597" },
-        phosphor: { DEFAULT: "#4dff9b", soft: "#9dffc8" },
+        // acento primario (verde GitHub, alineado con my-web)
+        green: { DEFAULT: "#3fb950", soft: "#56d364", deep: "#1f6f3a" },
+        // acento secundario (teal tenue)
+        azure: { DEFAULT: "#2dd4bf", soft: "#7ee7d8", deep: "#127d70" },
+        phosphor: { DEFAULT: "#56d364", soft: "#9dffc8" },
         alert: { DEFAULT: "#ff5c72", soft: "#ff97a6" },
       },
       fontFamily: {
@@ -26,8 +26,8 @@ export default {
         display: ['"Space Grotesk"', "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
       },
       boxShadow: {
-        glow: "0 0 0 1px rgba(53,224,127,0.30), 0 0 26px -4px rgba(53,224,127,0.45)",
-        "glow-azure": "0 0 0 1px rgba(47,224,207,0.28), 0 0 24px -6px rgba(47,224,207,0.45)",
+        glow: "0 0 0 1px rgba(63,185,80,0.30), 0 0 26px -4px rgba(63,185,80,0.45)",
+        "glow-azure": "0 0 0 1px rgba(45,212,191,0.25), 0 0 24px -6px rgba(45,212,191,0.4)",
         panel: "0 24px 60px -20px rgba(0,0,0,0.75), inset 0 1px 0 0 rgba(255,255,255,0.04)",
       },
       keyframes: {
@@ -41,8 +41,8 @@ export default {
         scan: { "0%": { transform: "translateY(-100%)" }, "100%": { transform: "translateY(100%)" } },
         drift: { "0%": { transform: "translateY(0)" }, "100%": { transform: "translateY(-40px)" } },
         pulseGlow: {
-          "0%,100%": { boxShadow: "0 0 0 0 rgba(53,224,127,0.0)" },
-          "50%": { boxShadow: "0 0 26px -2px rgba(53,224,127,0.5)" },
+          "0%,100%": { boxShadow: "0 0 0 0 rgba(63,185,80,0.0)" },
+          "50%": { boxShadow: "0 0 26px -2px rgba(63,185,80,0.5)" },
         },
         sweep: { "0%": { backgroundPosition: "0% 50%" }, "100%": { backgroundPosition: "200% 50%" } },
         rise: { "0%": { opacity: "0", transform: "translateY(8px)" }, "100%": { opacity: "1", transform: "translateY(0)" } },
