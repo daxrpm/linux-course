@@ -7,6 +7,7 @@ import ExternalWorkspace from "./ExternalWorkspace";
 import MissionMap from "./MissionMap";
 import { useMission } from "../store/mission";
 import { getLevelScene } from "../cinematics/scenes";
+import { useCommunity } from "../store/community";
 
 type Toast = { ok: boolean; key: number } | null;
 const Terminal = lazy(() => import("./Terminal"));
@@ -30,6 +31,7 @@ export default function MissionScreen() {
   const handleSubmit = useCallback(
     (flag: string): boolean => {
       const ok = submit(current, flag);
+      if (ok) void useCommunity.getState().queueFlag(flag);
       setToast({ ok, key: Date.now() });
       window.setTimeout(() => setToast(null), 2400);
       return ok;

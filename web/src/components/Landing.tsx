@@ -10,6 +10,7 @@ import {
 import { levels } from "../data/levels.generated";
 import { PlayMode, useMission } from "../store/mission";
 import { TuxArt } from "./TuxStory";
+import CommunityAccess from "./CommunityAccess";
 
 export default function Landing() {
   const { setPhase, completed, goTo, playCinematic, mode, setMode, current } = useMission();
@@ -30,7 +31,10 @@ export default function Landing() {
           <span className="brand-mark">V</span>
           <span><strong>V-SANDBOX</strong><small>Linux field training</small></span>
         </div>
-        <div className="landing-meta"><ShieldCheck size={17} /> Estático · local · sin backend</div>
+        <div className="flex items-center gap-2">
+          <div className="landing-meta"><ShieldCheck size={17} /> Laboratorio local · ranking opcional</div>
+          <CommunityAccess />
+        </div>
       </header>
 
       <div className="landing-grid">
@@ -102,8 +106,8 @@ export default function Landing() {
       </div>
 
       <footer className="landing-footer">
-        <span>V-Sandbox Mission Control</span>
-        <span>React · TypeScript · IndexedDB · Docker</span>
+        <span>V-Sandbox Mission Control · <a href="https://daxrpm.dev/" target="_blank" rel="noreferrer">by Dax</a></span>
+        <span><a href="https://daxrpm.dev/github" target="_blank" rel="noreferrer">GitHub</a> · React · TypeScript · SQLite · Docker</span>
       </footer>
     </main>
   );

@@ -9,6 +9,7 @@ import {
 } from "./ui-icons";
 import { mission } from "../data/levels.generated";
 import { useMission, levels } from "../store/mission";
+import CommunityAccess from "./CommunityAccess";
 
 export default function HUDBar({ onOpenMap }: { onOpenMap: () => void }) {
   const {
@@ -73,6 +74,8 @@ export default function HUDBar({ onOpenMap }: { onOpenMap: () => void }) {
             <FloppyDisk size={16} />
             <span>{saveStatus === "saving" ? "Guardando" : saveStatus === "error" ? "Error" : "Guardado"}</span>
           </div>
+
+          <CommunityAccess compact />
 
           <button type="button" onClick={() => setEffectsEnabled(!effectsEnabled)} className="header-icon" aria-label={effectsEnabled ? "Reducir efectos visuales" : "Activar efectos visuales"} title={effectsEnabled ? "Reducir efectos" : "Activar efectos"}>
             {effectsEnabled ? <Eye size={18} /> : <EyeSlash size={18} />}

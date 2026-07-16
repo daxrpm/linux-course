@@ -6,6 +6,8 @@ import Landing from "./components/Landing";
 import Victory from "./components/Victory";
 import CinematicHost from "./components/CinematicHost";
 import { useMission } from "./store/mission";
+import { levels } from "./data/levels.generated";
+import { useCommunity } from "./store/community";
 
 const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
 const MissionScreen = lazy(() => import("./components/MissionScreen"));
@@ -19,6 +21,20 @@ export default function App() {
     if (requestedMode === "browser" || requestedMode === "external") setMode(requestedMode);
     if (jump === "landing" || jump === "mission" || jump === "victory") setPhase(jump);
     else if (phase === "boot" && completed.length > 0) setPhase("landing");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const localFlags = levels.filter((level) => completed.includes(level.id)).map((level) => level.flag);
+    void useCommunity.getState().hydrate(localFlags).then(() => {
+      const remote = useCommunity.getState().profile?.completed ?? [];
+      if (!remote.length) return;
+      const state = useMission.getState();
+      const merged = [...new Set([...state.completed, ...remote])].sort((a, b) => a - b);
+      const firstOpen = levels.find((level) => !merged.includes(level.id))?.id ?? state.current;
+      state.restoreProgress({ completed: merged, current: Math.max(state.current, firstOpen) });
+    });
+    // La hidratación remota ocurre una vez; las nuevas flags se envían desde MissionScreen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

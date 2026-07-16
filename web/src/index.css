@@ -150,6 +150,8 @@ button:disabled { cursor: not-allowed; }
 .header-icon { @apply grid h-11 w-11 place-items-center rounded-lg text-inkdim transition hover:bg-panel2 hover:text-ink; }
 .map-button { @apply flex h-11 items-center gap-2 rounded-lg border border-edge2 bg-panel2/70 px-3 font-mono text-xs text-ink transition hover:border-green/50 hover:text-inkbright; }
 .map-button b { @apply hidden rounded bg-green/10 px-1.5 py-0.5 text-[9px] font-medium text-green sm:block; }
+.community-trigger { @apply text-teal; }
+.community-access { @apply flex min-h-11 items-center gap-2 rounded-lg border border-edge bg-panel2/60 px-3 font-mono text-[10px] font-medium uppercase tracking-wider text-ink transition hover:border-teal/45 hover:text-inkbright; }
 
 .mobile-workspace-tabs { @apply grid grid-cols-2 border-b border-edge bg-deep/90 p-1.5; height: 60px; }
 .mobile-workspace-tabs button { @apply flex min-h-11 items-center justify-center gap-2 rounded-lg font-mono text-xs font-medium text-inkdim transition; }
@@ -209,14 +211,46 @@ button:disabled { cursor: not-allowed; }
 .command-copy button { @apply grid h-11 w-11 shrink-0 place-items-center rounded-lg text-inkdim hover:bg-panel2 hover:text-inkbright; }
 .external-steps { @apply space-y-3; }
 .external-steps li { @apply flex gap-3 text-sm leading-6 text-ink; }
-.external-steps span { @apply font-mono text-[10px] font-semibold text-green; }
+.external-steps li > span { @apply font-mono text-[10px] font-semibold text-green; }
 .external-note { @apply rounded-xl border border-edge bg-panel2/50 p-4; }
 .external-note strong { @apply text-sm font-semibold text-inkbright; }
 .external-note p { @apply mt-1.5 text-xs leading-5 text-inkdim; }
+.claim-card { @apply mt-5 flex flex-col items-start justify-between gap-4 rounded-xl border border-edge bg-panel2/45 p-4 sm:flex-row sm:items-center; }
+.claim-card p { @apply mt-1 text-xs leading-5 text-inkdim; }
+.claim-form { @apply flex w-full flex-col gap-2 sm:w-auto; }
+.claim-form .field { @apply w-full sm:w-44; }
+.station-claim { @apply mt-5 space-y-3 rounded-xl border border-green/30 bg-green/[.045] p-4; }
+.station-claim-head { @apply flex items-start justify-between gap-3; }
+.station-claim-head strong { @apply mt-1 block font-mono text-sm text-inkbright; }
+.station-claim-head > span { @apply rounded-full border border-green/25 bg-green/10 px-2 py-1 font-mono text-[9px] text-green; }
+.credential-row { @apply flex min-h-12 items-center gap-3 rounded-lg border border-edge bg-deep px-3; }
+.credential-row > span { @apply font-mono text-[9px] uppercase tracking-wider text-inkdim; }
+.credential-row code { @apply min-w-0 flex-1 select-all truncate font-mono text-sm text-inkbright; }
+.credential-row button { @apply grid h-10 w-10 shrink-0 place-items-center rounded-lg text-inkdim hover:bg-panel2 hover:text-green; }
+.credential-warning { @apply text-xs leading-5 text-warning; }
 
 /* Dialog/map */
 .dialog-scrim { @apply fixed inset-0 z-50 grid place-items-center bg-void/75 p-3 backdrop-blur-md sm:p-5; }
 .map-dialog { @apply flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden border border-edge2 bg-panel; border-radius: 16px; box-shadow: 0 30px 100px rgba(0,0,0,.7); }
+.community-dialog { @apply flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden border border-edge2 bg-panel; border-radius: 16px; box-shadow: 0 30px 100px rgba(0,0,0,.7); }
+.community-content { @apply min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6; }
+.identity-card { @apply flex flex-col gap-4 rounded-xl border border-edge bg-deep/70 p-4 sm:flex-row sm:items-start; }
+.identity-card.is-online { @apply border-green/25 bg-green/[.045] sm:items-center; }
+.network-state { @apply flex items-center gap-1.5 rounded-full border border-edge px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-inkdim; }
+.network-state.is-online { @apply border-success/25 bg-success/10 text-success; }
+.network-state.is-offline { @apply border-warning/25 bg-warning/10 text-warning; }
+.community-error { @apply rounded-lg border border-alert/30 bg-alert/10 px-3 py-2 text-xs leading-5 text-alert; }
+.leaderboard-heading { @apply flex items-center justify-between gap-3 border-b border-edge pb-2; }
+.leaderboard-heading p { @apply mt-1 text-xs text-inkdim; }
+.leaderboard-table { @apply overflow-hidden rounded-xl border border-edge; }
+.leaderboard-table > div { @apply grid min-h-14 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-edge px-3 last:border-b-0; }
+.leaderboard-table > div.is-self { @apply bg-green/[.055]; }
+.leaderboard-table strong { @apply truncate text-sm font-medium text-inkbright; }
+.leaderboard-table > div > span:nth-of-type(2) { @apply font-mono text-xs text-green; }
+.rank-number { @apply font-mono text-[10px] text-inkdim; }
+.leaderboard-table > div > div { @apply col-start-2 col-end-4 mb-2 h-1 overflow-hidden rounded-full bg-edge; }
+.leaderboard-table i { @apply block h-full rounded-full bg-green; }
+.empty-leaderboard { @apply p-5 text-center text-xs leading-5 text-inkdim; }
 .map-header { @apply flex items-start justify-between gap-4 border-b border-edge px-5 py-5 sm:px-6; }
 .map-content { @apply min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6; }
 .act-heading { @apply mb-3 flex items-end justify-between border-b border-edge pb-2; }
@@ -283,6 +317,8 @@ button:disabled { cursor: not-allowed; }
 .station-readout span { @apply flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-inkdim; }
 .station-readout strong { @apply col-span-2 mt-1 border-t border-edge pt-3 font-mono text-[10px] tracking-[.18em] text-green; }
 .landing-footer { @apply mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-2 border-t border-edge/80 px-5 py-4 font-mono text-[9px] uppercase tracking-wider text-inkdim sm:px-8; }
+.landing-footer a,
+.creator-link { @apply text-teal underline-offset-4 transition hover:text-inkbright hover:underline; }
 
 /* Legacy cinematic utilities */
 .corner::before,

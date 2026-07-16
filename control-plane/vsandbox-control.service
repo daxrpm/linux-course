@@ -1,0 +1,26 @@
+[Unit]
+Description=V-Sandbox control plane
+After=network.target
+
+[Service]
+Type=simple
+User=vsandbox-control
+Group=vsandbox-control
+WorkingDirectory=/opt/vsandbox-control
+EnvironmentFile=/etc/vsandbox-control.env
+ExecStart=/usr/bin/python3 /opt/vsandbox-control/server.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vsandbox-control
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

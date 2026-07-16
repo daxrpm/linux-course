@@ -157,7 +157,7 @@ export default function MissionConsole({ onSubmit, mode }: { onSubmit: (flag: st
               <button type="button" onClick={send} disabled={!flag.trim()} className="btn-primary">Validar</button>
             </div>
             <p id="flag-help" className="mt-2 text-xs leading-5 text-inkdim">
-              Introduce la flag encontrada {mode === "browser" ? "en la estación virtual" : "en tu terminal externa"}.
+              Introduce la flag encontrada {mode === "browser" ? "en la estación virtual" : "en tu terminal externa"}. · <a href="https://daxrpm.dev/" target="_blank" rel="noreferrer" className="creator-link">by Dax</a>
             </p>
           </div>
         )}
