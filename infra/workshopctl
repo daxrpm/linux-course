@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Operación diaria del workshop ya desplegado.
+set -euo pipefail
+
+CONFIG_FILE="${WORKSHOP_CONFIG:-/etc/vsandbox-workshop.env}"
+CONTROL_ENV="/etc/vsandbox-control.env"
+
+die() { printf '[workshop] error: %s\n' "$*" >&2; exit 1; }
+log() { printf '[workshop] %s\n' "$*"; }
+[[ $EUID -eq 0 ]] || die "usa sudo: sudo vsandbox-workshop <comando>"
+[[ -f "$CONFIG_FILE" ]] || die "no existe $CONFIG_FILE; ejecuta primero infra/setup-vps.sh"
+
+# Archivo root:root 0600 generado por setup-vps.sh.
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+
+station_names() {
+  docker ps -a --format '{{.Names}}' | awk '/^estacion-[0-9]+$/ {print}'
+}
+
+start_all() {
+  systemctl start vsandbox-control
+  docker start vsandbox-web >/dev/null 2>&1 || die "falta vsandbox-web; vuelve a ejecutar setup-vps.sh"
+  mapfile -t stations < <(station_names)
+  [[ ${#stations[@]} -eq 0 ]] || docker start "${stations[@]}" >/dev/null
+  log "servicios iniciados: https://${WORKSHOP_DOMAIN}"
+}
+
+stop_all() {
+  mapfile -t stations < <(station_names)
+  [[ ${#stations[@]} -eq 0 ]] || docker stop "${stations[@]}" >/dev/null
+  docker stop vsandbox-web >/dev/null 2>&1 || true
+  systemctl stop vsandbox-control
+  log "servicios detenidos; datos y asignaciones conservados"
+}
+
+admin() {
+  [[ -f "$CONTROL_ENV" ]] || die "falta $CONTROL_ENV"
+  set -a
+  # shellcheck disable=SC1090
+  source "$CONTROL_ENV"
+  set +a
+  runuser -u vsandbox-control -- python3 /opt/vsandbox-control/admin.py "$@"
+}
+
+redeploy() {
+  local mode="$1"
+  [[ -d "${WORKSHOP_REPO_ROOT}/.git" ]] || die "repo no encontrado: ${WORKSHOP_REPO_ROOT}"
+  docker stop vsandbox-web >/dev/null 2>&1 || true
+  systemctl stop vsandbox-control || true
+  env DOMAIN="$WORKSHOP_DOMAIN" PUBLIC_HOST="$WORKSHOP_PUBLIC_HOST" \
+    BASE_PORT="$WORKSHOP_BASE_PORT" CONTROL_ORIGIN="https://${WORKSHOP_DOMAIN}" \
+    "${WORKSHOP_REPO_ROOT}/infra/setup-vps.sh" "$WORKSHOP_COUNT" "$mode"
+}
+
+status_all() {
+  printf '%-20s %s\n' "control-plane" "$(systemctl is-active vsandbox-control 2>/dev/null || true)"
+  printf '%-20s %s\n' "web / proxy" "$(docker inspect -f '{{.State.Status}}' vsandbox-web 2>/dev/null || echo absent)"
+  printf '%-20s %s\n' "estaciones activas" "$(docker ps --filter 'name=^/estacion-' --format '{{.Names}}' | wc -l | tr -d ' ') / ${WORKSHOP_COUNT}"
+  admin capacity
+  curl -fsS --max-time 8 "https://${WORKSHOP_DOMAIN}/api/health" || true
+  echo
+}
+
+usage() {
+  cat <<'EOF'
+Uso: sudo vsandbox-workshop <comando>
+
+  start                 inicia web, API y estaciones conservando datos
+  stop                  detiene todo sin borrar datos
+  restart               reinicia todo
+  status                muestra servicios, pool y health público
+  logs [web|api|estacion-XX]
+  reset-assignments     libera puertos y limpia homes; conserva ranking/progreso web
+  reset-workshop        nueva cohorte: borra alias, progreso, asignaciones y homes
+  code                  muestra el código vigente del evento
+EOF
+}
+
+case "${1:-}" in
+  start) start_all ;;
+  stop) stop_all ;;
+  restart) stop_all; start_all ;;
+  status) status_all ;;
+  logs)
+    case "${2:-web}" in
+      api) journalctl -u vsandbox-control -n 150 -f ;;
+      web) docker logs --tail 150 -f vsandbox-web ;;
+      estacion-*) docker logs --tail 150 -f "$2" ;;
+      *) die "usa logs web, logs api o logs estacion-XX" ;;
+    esac
+    ;;
+  reset-assignments)
+    log "liberando reservas y recreando estaciones limpias..."
+    redeploy --reset-stations
+    ;;
+  reset-workshop)
+    log "iniciando una cohorte nueva..."
+    redeploy --fresh
+    ;;
+  code)
+    # shellcheck disable=SC1090
+    source "$CONTROL_ENV"
+    printf '%s\n' "$CONTROL_CLAIM_CODE"
+    ;;
+  *) usage; [[ -n "${1:-}" ]] && exit 1 || exit 0 ;;
+esac

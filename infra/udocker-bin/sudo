@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -u
+if [[ "${1:-}" == "-l" ]]; then
+  cat <<'EOF'
+Matching Defaults entries for operador on estacion:
+    env_reset, secure_path=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+User operador may run the following commands on estacion:
+    (root) NOPASSWD: /opt/estacion/bin/recuperar-root
+    (root) NOPASSWD: /opt/estacion/bin/verificar-parche
+EOF
+  exit 0
+fi
+case "${1:-}" in
+  /opt/estacion/bin/recuperar-root|/opt/estacion/bin/verificar-parche)
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin exec "$@" ;;
+  *) echo "operador no puede ejecutar '${*:-<vacío>}' como root en estacion." >&2; exit 1 ;;
+esac

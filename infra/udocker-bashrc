@@ -1,0 +1,2 @@
+source /home/operador/.bashrc
+export PS1='operador@estacion:\w\$ '

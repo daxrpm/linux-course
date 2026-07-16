@@ -22,6 +22,8 @@ docker volume create "$VOLUME" >/dev/null
 exec docker run --rm -it \
   --hostname estacion \
   --memory=256m --cpus=.75 --pids-limit=200 \
+  --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID \
+  --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=AUDIT_WRITE --cap-add=SETPCAP --cap-add=KILL \
   --tmpfs /tmp:rw,nosuid,nodev,size=32m --tmpfs /run:rw,nosuid,nodev,size=16m \
   -v "${VOLUME}:/home/operador" \
   -e MISSION_MODE=local \

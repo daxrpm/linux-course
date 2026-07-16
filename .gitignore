@@ -17,3 +17,8 @@ web/src/data/levels.generated.ts
 # sistema
 .DS_Store
 *.log
+
+# control plane local
+control-plane/data/
+__pycache__/
+*.pyc
