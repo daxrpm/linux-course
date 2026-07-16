@@ -20,15 +20,18 @@ Son **13 niveles en 2 actos**:
   forense (tar/hashes), cirugía de texto y blindaje final.
 
 Se juega de dos formas equivalentes:
-1. **Por SSH** a un contenedor real (día del workshop / VPS).
-2. **En la web**, con una **terminal simulada** idéntica + la historia (para practicar
-   fuera del workshop, sin instalar nada).
+1. **Terminal externa:** Linux propio, Docker local o SSH a un contenedor real.
+2. **Terminal web:** shell y filesystem emulados localmente, sin backend ni acceso al host.
+
+La UI ofrece ambos recorridos. El modo externo mantiene toda la historia y validación de
+flags, pero no muestra una falsa terminal ni intenta conectar al VPS.
 
 ## Estructura
 
 ```
 linux-course/
 ├── levels/levels.json      # FUENTE ÚNICA DE VERDAD: historia, objetivos, pistas, flags
+├── world/station.json      # contrato técnico compartido por web e infra
 ├── infra/                  # el CTF real (Docker + VPS)
 │   ├── Dockerfile          # imagen debian:12-slim con los 7 niveles
 │   ├── mission             # motor del juego (bash): guía y valida flags
@@ -68,10 +71,11 @@ pero hay que entenderlo") · 5 PERMISOS (chmod +x) · 6 ROOT (sudo -l / sudo).
 
 ## La web (`web/`)
 
-Experiencia narrativa **"Tux y la Estación"** en **ASCII** (ligera, sin WebGL) + terminal
-simulada jugable. Estática, sin backend; progreso en `localStorage`.
+Experiencia narrativa **"Tux y la Estación"** en **ASCII** (ligera, sin WebGL), modo
+externo y terminal emulada jugable. Estática y sin backend. La misión usa localStorage;
+el laboratorio, historial y scrollback usan IndexedDB.
 
-**Stack:** Vite + React 18 + TypeScript + Tailwind v3 + Framer Motion + Zustand.
+**Stack:** Vite + React 18 + TypeScript + Tailwind v3 + Framer Motion + Zustand + xterm.js.
 **NO usar three.js/WebGL** — se probó y se descartó (lento e innecesario). El fondo es
 ASCII en canvas 2D (`components/Backdrop.tsx`).
 
@@ -84,7 +88,10 @@ ASCII en canvas 2D (`components/Backdrop.tsx`).
   La tabla de procesos vive en la instancia del Shell (matar `minero-x` escribe la flag 7).
 - `src/lib/b64.ts` y `src/lib/sha256.ts` — base64 y SHA-256 **puros** (misma salida que
   coreutils), para que el forense/persistencia sean reales en el navegador.
-- `src/components/Terminal.tsx` — la terminal (comando `mission` completo, historial, TAB).
+- `src/components/Terminal.tsx` — xterm.js como renderer de la shell local (historial,
+  edición de línea, TAB, búsqueda, copia, transcript y fullscreen).
+- `src/components/ExternalWorkspace.tsx` — guía de Linux/Docker/SSH sin terminal web.
+- `src/lib/session.ts` — snapshot del Shell + buffer de xterm.js en IndexedDB, y respaldo.
 - `src/ascii/*.txt` — arte ASCII (Tux + sprites de cinemáticas). Se importa con `?raw`, NO
   como template literal (el arte tiene `` ` `` y `\`). `sprites.ts` los registra.
 - `src/lib/cinema.ts` + `src/components/Cinematic.tsx` — **motor de cinemáticas ASCII**
@@ -100,25 +107,28 @@ ASCII en canvas 2D (`components/Backdrop.tsx`).
 ```bash
 cd web
 npm install
-npm run dev          # http://localhost:5178
+npm run dev          # http://localhost:5173
 npm run build        # -> web/dist (estático: Vercel, Pages, etc.)
-npm run test:shell   # 44 tests deterministas del intérprete (Acto I + Acto II)
+npm run test:shell   # 56 pruebas deterministas del intérprete y su persistencia
 ```
 
-**Flags de URL (dev):** `?phase=landing|mission|victory` fija la fase inicial (útil para
-revisar una pantalla sin pasar por el boot).
+**Flags de URL (dev):** `?phase=landing|mission|victory`, `?mode=browser|external` y
+`?cinema=off` permiten revisar pantallas sin pasar por el flujo previo.
 
 ## Infra / día del workshop
 
 ```bash
 ./infra/local-test.sh                 # probar el CTF en tu PC (docker)
 # en el VPS Hetzner (Debian/Ubuntu plano):
-sudo ./infra/setup-vps.sh 15          # aprovisiona 15 contenedores aislados + firewall
+sudo ./infra/setup-vps.sh 15          # crea o reutiliza 15 estaciones
+sudo ./infra/setup-vps.sh 15 --recreate # recrea contenedores, conserva volúmenes /home
+sudo ./infra/setup-vps.sh 15 --fresh  # recrea y borra el progreso de cada estación
 ./infra/verify.sh 15                  # confirma que todos responden
 cat workshop-creds.txt                # credenciales para repartir
 ./infra/teardown.sh --all             # limpiar al terminar
 ```
-Un contenedor aislado por asistente (`--memory`, `--pids-limit`, `--cap-drop=ALL` + caps
+Un contenedor y un volumen de progreso por asistente (`--memory`, `--cpus`,
+`--pids-limit`, tmpfs, `--cap-drop=ALL` + caps
 mínimas incl. `SYS_CHROOT`+`KILL` para sshd). El "root" del CTF vive dentro del
 contenedor; el VPS anfitrión nunca se toca. SSH endurecido, `ufw`, `fail2ban`.
 
@@ -152,6 +162,6 @@ proceso intruso usa `sleep` (no quema CPU del VPS): se caza por nombre, no por c
 El navegador del sandbox suele tener la pestaña `visibilityState: hidden`, lo que **pausa
 `requestAnimationFrame`**: three.js/framer no animan y los screenshots se cuelgan ahí.
 Por eso el contenido **ASCII/texto es la forma fiable de verificar** la web en este
-entorno: `get_page_text` lee el render real. Para lógica, `npm run test:shell` (44 tests).
+entorno: `get_page_text` lee el render real. Para lógica, `npm run test:shell` (56 pruebas).
 Lo visual/animado (cinemáticas, movimiento de sprites) hay que confirmarlo en una pestaña
 visible (la de Dax).
