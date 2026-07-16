@@ -1,5 +1,5 @@
 // Historia de "Tux y la Estación". Diálogos que enmarcan cada nivel del CTF.
-export type Speaker = "SANDBOX" | "TUX" | "SISTEMA";
+export type Speaker = "SANDBOX" | "TUX" | "SISTEMA" | "INTRUSO";
 export interface Beat {
   speaker: Speaker;
   text: string;
@@ -39,14 +39,48 @@ export const levelBeats: Record<number, Beat[]> = {
     { speaker: "TUX", text: "Un archivo no se ejecuta solo por existir. Le doy permiso y lo lanzo." },
   ],
   6: [
-    { speaker: "SANDBOX", text: "Última fase. Para recuperarme del todo necesitas privilegios de root." },
+    { speaker: "SANDBOX", text: "Última fase del Acto I. Para recuperarme del todo necesitas privilegios de root." },
     { speaker: "TUX", text: "Averiguo qué puedo ejecutar como root y tomo el control total. Think like a root." },
+  ],
+  7: [
+    { speaker: "SANDBOX", text: "Algo devora mi CPU. Un proceso que tú no lanzaste corre en la sombra." },
+    { speaker: "TUX", text: "Para cazar a un intruso primero hay que verlo. Listo los procesos y lo termino." },
+  ],
+  8: [
+    { speaker: "SANDBOX", text: "No solo gastaba recursos: abrió un puerto para filtrar datos al exterior." },
+    { speaker: "TUX", text: "Descubro en qué puerto escucha y me asomo a leer qué transmite esa baliza." },
+  ],
+  9: [
+    { speaker: "INTRUSO", text: "¿Me mataste? Qué tierno. Programé mi regreso. Siempre vuelvo." },
+    { speaker: "TUX", text: "Persistencia por cron, con el payload en base64. Lo decodifico y le corto el regreso." },
+  ],
+  10: [
+    { speaker: "SANDBOX", text: "El intruso dejó un paquete con lo que pensaba robar. Varios archivos, uno auténtico." },
+    { speaker: "TUX", text: "No confío en los nombres: verifico la integridad con hashes. El forense no adivina." },
+  ],
+  11: [
+    { speaker: "SANDBOX", text: "Interceptamos su último mensaje, pero llegó saboteado. Ilegible." },
+    { speaker: "TUX", text: "Linux tiene bisturís para el texto. Con una sola pasada lo restauro." },
+  ],
+  12: [
+    { speaker: "SANDBOX", text: "Falta blindarme para que no vuelva jamás. Escribe el parche y verifícalo." },
+    { speaker: "TUX", text: "Cierro cada puerta que dejó abierta. Solo pasa si de verdad limpiamos todo. Think like a root." },
   ],
 };
 
-export const outroBeats: Beat[] = [
+// Cierre del Acto I: la celebración se corta cuando aparece el intruso.
+export const interludeBeats: Beat[] = [
   { speaker: "SISTEMA", text: "Acceso root restaurado. Todos los módulos en línea." },
-  { speaker: "SANDBOX", text: "Lo lograste, operador. La estación es tuya. Gracias." },
-  { speaker: "TUX", text: "Y tú aprendiste a moverte en Linux desde cero: navegar, leer, buscar, pipes, permisos y root." },
-  { speaker: "TUX", text: "Esto es solo la puerta. Nos vemos en la próxima misión. 🐧" },
+  { speaker: "SANDBOX", text: "Lo lograste, operador. La estación respira de nuevo. Por un momento..." },
+  { speaker: "SISTEMA", text: "⚠ ALERTA: proceso desconocido consumiendo CPU · conexión saliente a 10.13.37.66" },
+  { speaker: "INTRUSO", text: "¿De verdad creíste que la falla fue un accidente? Nunca me fui, operador." },
+  { speaker: "TUX", text: "La misma IP del registro. No fue un fallo: fue él. La operación no terminó." },
+  { speaker: "SANDBOX", text: "Ahora no defiendes: cazas. Empieza el Acto II." },
+];
+
+export const outroBeats: Beat[] = [
+  { speaker: "SISTEMA", text: "Intruso neutralizado · persistencia erradicada · estación blindada." },
+  { speaker: "SANDBOX", text: "Se acabó. Lo cazaste y cerraste cada puerta que dejó abierta. Gracias, operador." },
+  { speaker: "TUX", text: "Aprendiste Linux de verdad: navegar, leer, buscar, pipes, permisos, root... y también procesos, red y forense." },
+  { speaker: "TUX", text: "Ya no eres quien no sabía ni entrar por SSH. Ahora defiendes sistemas. Nos vemos en la próxima misión. 🐧" },
 ];

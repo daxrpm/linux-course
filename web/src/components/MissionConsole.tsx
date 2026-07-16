@@ -2,10 +2,11 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMission, levels } from "../store/mission";
 import { levelBeats } from "../data/story";
+import { getLevelScene } from "../cinematics/scenes";
 import { BeatLine, TuxMini } from "./TuxStory";
 
 export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) => void }) {
-  const { current, hintsUsed, useHint, isDone, goTo } = useMission();
+  const { current, hintsUsed, useHint, isDone, goTo, playCinematic } = useMission();
   const level = levels.find((l) => l.id === current)!;
   const done = isDone(current);
   const usedHints = hintsUsed[current] ?? 0;
@@ -24,11 +25,22 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-green/50 to-transparent" />
         <div className="flex items-center justify-between">
           <span className="kicker text-green">
-            Nivel {String(current).padStart(2, "0")} // {level.codename}
+            Acto {level.act ?? 1} · Nivel {String(current).padStart(2, "0")} // {level.codename}
           </span>
           <StatusBadge done={done} />
         </div>
-        <h2 className="mt-1 font-display text-xl font-semibold text-inkbright">{level.title}</h2>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <h2 className="font-display text-xl font-semibold text-inkbright">{level.title}</h2>
+          {getLevelScene(current) && (
+            <button
+              onClick={() => playCinematic(`level-${current}`, true)}
+              title="Ver la escena de este nivel"
+              className="shrink-0 rounded-md border border-edge2 px-2 py-1 font-mono text-[10px] text-inkdim hover:border-green/50 hover:text-green"
+            >
+              ▶ escena
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">

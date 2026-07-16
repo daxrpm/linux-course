@@ -1,18 +1,27 @@
-import { useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import HUDBar from "./HUDBar";
 import MissionConsole from "./MissionConsole";
 import Terminal from "./Terminal";
 import MissionMap from "./MissionMap";
 import { useMission } from "../store/mission";
+import { getLevelScene } from "../cinematics/scenes";
 
 type Toast = { ok: boolean; key: number } | null;
 
 export default function MissionScreen() {
-  const { current, submit } = useMission();
+  const { current, submit, cinematicKey, hasSeen, playCinematic } = useMission();
   const [mapOpen, setMapOpen] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
   const linesRef = useRef<any[] | null>(null);
+
+  // Mini-escena del nivel al enfocarlo por primera vez (una sola vez, saltable).
+  useEffect(() => {
+    if (cinematicKey) return; // no pisar otra cinemática en curso (interludio/final)
+    const key = `level-${current}`;
+    if (getLevelScene(current) && !hasSeen(key)) playCinematic(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, cinematicKey]);
 
   const handleSubmit = useCallback(
     (flag: string): boolean => {

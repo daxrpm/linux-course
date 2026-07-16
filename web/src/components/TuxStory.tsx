@@ -8,8 +8,9 @@ const SPEAKER_STYLE: Record<Speaker, string> = {
   TUX: "text-green border-green/40 bg-green/10",
   SANDBOX: "text-azure border-azure/40 bg-azure/10",
   SISTEMA: "text-inkdim border-edge2 bg-panel2/60",
+  INTRUSO: "text-alert border-alert/40 bg-alert/10",
 };
-const SPEAKER_NAME: Record<Speaker, string> = { TUX: "TUX", SANDBOX: "SANDBOX", SISTEMA: "SISTEMA" };
+const SPEAKER_NAME: Record<Speaker, string> = { TUX: "TUX", SANDBOX: "SANDBOX", SISTEMA: "SISTEMA", INTRUSO: "INTRUSO" };
 
 /** Arte grande de Tux (flota sutilmente). */
 export function TuxArt({ className = "" }: { className?: string }) {

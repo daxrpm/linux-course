@@ -5,6 +5,7 @@ import BootSequence from "./components/BootSequence";
 import Landing from "./components/Landing";
 import MissionScreen from "./components/MissionScreen";
 import Victory from "./components/Victory";
+import CinematicHost from "./components/CinematicHost";
 import { useMission } from "./store/mission";
 
 const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -49,6 +50,9 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* cinemáticas ASCII por encima de todo (intro, por nivel, interludio, final) */}
+      <CinematicHost />
     </div>
   );
 }

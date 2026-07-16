@@ -1,17 +1,17 @@
 import { motion } from "framer-motion";
 import { levels } from "../data/levels.generated";
-import { introBeats } from "../data/story";
 import { useMission } from "../store/mission";
-import StoryPlayer, { TuxArt } from "./TuxStory";
+import { TuxArt } from "./TuxStory";
 
 export default function Landing() {
-  const { setPhase, completed, goTo } = useMission();
+  const { setPhase, completed, goTo, playCinematic } = useMission();
   const started = completed.length > 0;
   const pct = Math.round((completed.length / levels.length) * 100);
 
+  // Al empezar, la intro cinemática (una vez). Si ya se vio, entra directo.
   const begin = () => {
     if (!started) goTo(0);
-    setPhase("mission");
+    if (!playCinematic("intro")) setPhase("mission");
   };
 
   return (
@@ -52,20 +52,28 @@ export default function Landing() {
             desde la terminal.
           </motion.h1>
 
-          {started ? (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.15 } }} className="flex flex-wrap items-center gap-3">
-              <button onClick={begin} className="btn-green group text-base">
-                Continuar misión <span className="transition-transform group-hover:translate-x-1">→</span>
-              </button>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.15 } }} className="flex flex-wrap items-center gap-3">
+            <button onClick={begin} className="btn-green group text-base">
+              {started ? "Continuar misión" : "Iniciar misión"}{" "}
+              <span className="transition-transform group-hover:translate-x-1">→</span>
+            </button>
+            {started ? (
               <span className="font-mono text-xs text-inkdim">
                 progreso · <span className="text-phosphor">{pct}%</span>
               </span>
-            </motion.div>
-          ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.15 } }}>
-              <StoryPlayer beats={introBeats} onDone={begin} doneLabel="Iniciar misión →" />
-            </motion.div>
-          )}
+            ) : (
+              <span className="font-mono text-xs text-inkdim">
+                dos actos · <span className="text-green">13 niveles</span> · terminal real
+              </span>
+            )}
+          </motion.div>
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { delay: 0.25 } }}
+            className="mt-4 max-w-md font-mono text-xs leading-relaxed text-inkdim"
+          >
+            Una historia visual en ASCII: recupera la estación (Acto I) y caza al intruso que dejó atrás (Acto II).
+          </motion.p>
         </div>
       </div>
 

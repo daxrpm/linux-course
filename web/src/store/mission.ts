@@ -10,6 +10,8 @@ interface MissionState {
   completed: number[]; // ids completados
   hintsUsed: Record<number, number>;
   lastSubmitOk: boolean | null; // para animar feedback
+  cinematicKey: string | null; // cinemática que se está reproduciendo ahora (overlay)
+  seenCinematics: string[]; // claves ya vistas (se ven una vez)
   setPhase: (p: Phase) => void;
   goTo: (id: number) => void;
   useHint: (id: number) => void;
@@ -18,6 +20,10 @@ interface MissionState {
   reset: () => void;
   isDone: (id: number) => boolean;
   isUnlocked: (id: number) => boolean;
+  hasSeen: (key: string) => boolean;
+  markSeen: (key: string) => void;
+  playCinematic: (key: string, force?: boolean) => boolean;
+  endCinematic: () => void;
 }
 
 const TOTAL = levels.length;
@@ -36,6 +42,8 @@ export const useMission = create<MissionState>()(
       completed: [],
       hintsUsed: {},
       lastSubmitOk: null,
+      cinematicKey: null,
+      seenCinematics: [],
 
       setPhase: (p) => set({ phase: p }),
       goTo: (id) => set({ current: id }),
@@ -47,6 +55,19 @@ export const useMission = create<MissionState>()(
       isDone: (id) => get().completed.includes(id),
       isUnlocked: (id) => id === 0 || get().completed.includes(id - 1),
 
+      hasSeen: (key) => get().seenCinematics.includes(key),
+      markSeen: (key) =>
+        set((s) => (s.seenCinematics.includes(key) ? {} : { seenCinematics: [...s.seenCinematics, key] })),
+
+      // reproduce una cinemática (overlay). Si ya se vio y no es forzada, no hace nada.
+      // Devuelve true si va a reproducirse.
+      playCinematic: (key, force = false) => {
+        if (!force && get().seenCinematics.includes(key)) return false;
+        set({ cinematicKey: key });
+        return true;
+      },
+      endCinematic: () => set({ cinematicKey: null }),
+
       submit: (id, value) => {
         const level = levels.find((l) => l.id === id);
         if (!level) return false;
@@ -54,14 +75,17 @@ export const useMission = create<MissionState>()(
         const ok = clean === level.flag;
         if (ok) {
           set((s) => {
-            const completed = s.completed.includes(id) ? s.completed : [...s.completed, id];
+            const already = s.completed.includes(id);
+            const completed = already ? s.completed : [...s.completed, id];
             const next = Math.min(id + 1, TOTAL - 1);
             const allDone = completed.length >= TOTAL;
+            // al cruzar del Acto I al II (completar nivel 6) se dispara el interludio.
+            const crossToAct2 = id === 6 && !already && !s.seenCinematics.includes("interlude");
             return {
               completed,
               lastSubmitOk: true,
               current: allDone ? s.current : next,
-              phase: allDone ? "victory" : s.phase,
+              cinematicKey: allDone ? "final" : crossToAct2 ? "interlude" : s.cinematicKey,
             };
           });
         } else {
@@ -70,11 +94,25 @@ export const useMission = create<MissionState>()(
         return ok;
       },
 
-      reset: () => set({ phase: "landing", current: 0, completed: [], hintsUsed: {}, lastSubmitOk: null }),
+      reset: () =>
+        set({
+          phase: "landing",
+          current: 0,
+          completed: [],
+          hintsUsed: {},
+          lastSubmitOk: null,
+          cinematicKey: null,
+          seenCinematics: [],
+        }),
     }),
     {
       name: "vsandbox-mission",
-      partialize: (s) => ({ current: s.current, completed: s.completed, hintsUsed: s.hintsUsed }),
+      partialize: (s) => ({
+        current: s.current,
+        completed: s.completed,
+        hintsUsed: s.hintsUsed,
+        seenCinematics: s.seenCinematics,
+      }),
     },
   ),
 );
