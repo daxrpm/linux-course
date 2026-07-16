@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 const LINES = [
@@ -14,29 +14,38 @@ const LINES = [
 
 export default function BootSequence({ onDone }: { onDone: () => void }) {
   const [shown, setShown] = useState(0);
+  // ref estable: evita que un re-render del padre reinicie los timers del boot
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
+  // Programa TODA la secuencia en el montaje (a prueba de re-renders del padre).
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timers: number[] = [];
     if (reduced) {
       setShown(LINES.length);
-      const t = setTimeout(onDone, 400);
-      return () => clearTimeout(t);
+      timers.push(window.setTimeout(() => onDoneRef.current(), 500));
+    } else {
+      let acc = 0;
+      LINES.forEach((_, i) => {
+        acc += i === 0 ? 250 : LINES[i - 1].includes("ANOMALÍA") || LINES[i - 1].includes("BLOQUEADO") ? 520 : 240;
+        timers.push(window.setTimeout(() => setShown(i + 1), acc));
+      });
+      timers.push(window.setTimeout(() => onDoneRef.current(), acc + 1100));
     }
-    if (shown >= LINES.length) {
-      const t = setTimeout(onDone, 900);
-      return () => clearTimeout(t);
-    }
-    const delay = shown === 0 ? 250 : LINES[shown - 1].includes("ANOMALÍA") || LINES[shown - 1].includes("BLOQUEADO") ? 520 : 240;
-    const t = setTimeout(() => setShown((s) => s + 1), delay);
-    return () => clearTimeout(t);
-  }, [shown, onDone]);
+    return () => timers.forEach(clearTimeout);
+  }, []);
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6">
+    <div
+      className="relative z-10 mx-auto flex min-h-screen max-w-2xl cursor-pointer flex-col justify-center px-6"
+      onClick={() => onDoneRef.current()}
+      title="clic para saltar"
+    >
       <div className="panel scanlines corner p-6 sm:p-8">
         <div className="mb-4 flex items-center gap-2">
-          <span className="h-2.5 w-2.5 animate-pulseGlow rounded-full bg-amber" />
-          <span className="kicker text-amber">Secuencia de arranque</span>
+          <span className="h-2.5 w-2.5 animate-pulseGlow rounded-full bg-green" />
+          <span className="kicker text-green">Secuencia de arranque</span>
         </div>
         <div className="font-mono text-[13px] leading-relaxed sm:text-sm">
           {LINES.slice(0, shown).map((l, i) => {
@@ -49,7 +58,7 @@ export default function BootSequence({ onDone }: { onDone: () => void }) {
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 className={
-                  bad ? "text-alert" : warn ? "text-amber" : good ? "text-phosphor/90" : "text-ink"
+                  bad ? "text-alert" : warn ? "text-green" : good ? "text-phosphor/90" : "text-ink"
                 }
               >
                 <span className="text-inkdim">{">"} </span>
@@ -59,7 +68,7 @@ export default function BootSequence({ onDone }: { onDone: () => void }) {
           })}
           {shown >= LINES.length && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 text-inkbright">
-              operador conectado. <span className="animate-blink text-amber">▋</span>
+              operador conectado. <span className="animate-blink text-green">▋</span>
             </motion.div>
           )}
         </div>
