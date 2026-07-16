@@ -2,6 +2,9 @@
 workshop-creds.txt
 .workshop-creds.env
 
+# soluciones del CTF para el speaker (spoiler, no publicar)
+SOLUCIONES.md
+
 # dependencias y builds de la web
 node_modules/
 dist/
