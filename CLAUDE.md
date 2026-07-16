@@ -26,6 +26,10 @@ Se juega de dos formas equivalentes:
 La UI ofrece ambos recorridos. El modo externo mantiene toda la historia y validación de
 flags, pero no muestra una falsa terminal ni intenta conectar al VPS.
 
+El **control plane** (`control-plane/`) es una API Python/SQLite separada: alias,
+leaderboard, sincronización de flags y reserva atómica de contenedores SSH. Nunca recibe
+el socket Docker. La terminal y el filesystem web siguen siendo locales/offline.
+
 ## Estructura
 
 ```
@@ -42,6 +46,8 @@ linux-course/
 │   ├── verify.sh           # health-check de los contenedores
 │   └── teardown.sh         # destruir todo limpio
 ├── web/                    # experiencia web + terminal simulada (Vite/React/TS)
+├── control-plane/          # API stdlib Python + SQLite + servicio systemd
+├── install.sh              # entrada local de un comando, sin sudo
 ├── speaker-guide/guion.md  # guion de speaker minuto a minuto
 ├── README.md               # instrucciones de uso (infra + web)
 └── CLAUDE.md               # este archivo
@@ -102,6 +108,8 @@ ASCII en canvas 2D (`components/Backdrop.tsx`).
 - `src/components/TuxStory.tsx` — arte de Tux + reproductor de diálogos (briefing por nivel).
 - `src/store/mission.ts` — estado (Zustand + persist), validación de flags, `seenCinematics`
   (las escenas se ven una vez; re-visibles desde el mapa con **▶ escena**).
+- `src/store/community.ts` + `src/lib/control.ts` — sesión opaca, cola offline de flags,
+  leaderboard y claim SSH; el API se configura con `VITE_CONTROL_API`.
 
 **Comandos:**
 ```bash
@@ -131,6 +139,14 @@ Un contenedor y un volumen de progreso por asistente (`--memory`, `--cpus`,
 `--pids-limit`, tmpfs, `--cap-drop=ALL` + caps
 mínimas incl. `SYS_CHROOT`+`KILL` para sshd). El "root" del CTF vive dentro del
 contenedor; el VPS anfitrión nunca se toca. SSH endurecido, `ufw`, `fail2ban`.
+
+`setup-vps.sh` también instala `vsandbox-control` en loopback, sincroniza el pool y
+deriva contraseñas estables mediante HMAC. Publicar `/api` exige reverse proxy HTTPS y
+`CONTROL_ORIGIN` exacto. SQLite usa WAL + `BEGIN IMMEDIATE` y restricciones `UNIQUE`.
+
+La imagen OCI se publica a `ghcr.io/daxrpm/linux-course` con GitHub Actions. El bootstrap
+`install.sh` prefiere Podman/Docker y cae a uDocker sin privilegios. uDocker sólo se usa
+con la imagen propia porque no ofrece el mismo aislamiento robusto que un runtime OCI.
 
 **Acto II en el contenedor:** `plant.sh` planta el cron (`/etc/cron.d/refuerzo`, payload
 base64), el botín (`/var/tmp/botin.tar.gz` con manifiesto sha256 real), el mensaje

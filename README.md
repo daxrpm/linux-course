@@ -17,7 +17,8 @@ La misión tiene **dos actos** y **13 niveles**:
 La **web** envuelve todo en una **historia visual en ASCII** (cinemáticas de Tux y la
 estación: intro, una mini-escena por nivel, el interludio entre actos y el final) y
 ofrece dos recorridos: laboratorio emulado en el navegador o guía completa para jugar
-en Linux, Docker o el SSH asignado. La web nunca abre una shell real ni conecta al VPS.
+en Linux, Docker o el SSH asignado. La web nunca abre ni controla una shell real. El
+control plane opcional sólo sincroniza alias, flags, ranking y reservas SSH.
 
 ## Estructura
 
@@ -32,9 +33,14 @@ linux-course/
 │   ├── entrypoint.sh       # local = terminal directa · vps = sshd
 │   ├── local-test.sh       # ▶ practicar en tu PC
 │   ├── setup-vps.sh        # ▶ dejar el VPS Hetzner listo (idempotente)
+│   ├── workshopctl         # start/stop/reset/status de la instalación
+│   ├── web.Dockerfile      # build reproducible de React + Caddy
+│   ├── Caddyfile           # HTTPS automático + SPA + proxy /api
 │   ├── verify.sh           # health-check de todos los contenedores
 │   └── teardown.sh         # destruir todo limpio
-├── web/                    # Mission Control estático (React + xterm.js), sin backend
+├── control-plane/          # API Python + SQLite para ranking y asignación SSH
+├── install.sh              # bootstrap local sin sudo
+├── web/                    # Mission Control (React + xterm.js)
 └── speaker-guide/guion.md  # guion de speaker minuto a minuto
 ```
 
@@ -59,32 +65,95 @@ reiniciar todo de forma explícita. Ver [web/README.md](web/README.md).
 
 ## Probar en tu máquina (Fedora)
 
+### Un solo comando, sin preparar Docker
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/daxrpm/linux-course/main/install.sh | bash
+```
+
+El instalador clona/actualiza el repo dentro de `~/.local/share/vsandbox`. Usa Podman
+rootless si existe, Docker si ya está disponible o instala uDocker dentro del home sin
+`sudo`. Nunca monta carpetas personales. uDocker tiene menos aislamiento que Podman o
+Docker y sólo debe usarse con la imagen oficial y confiable de V-Sandbox.
+
+La imagen `ghcr.io/daxrpm/linux-course:latest` se publica desde GitHub Actions. Tras el
+primer push, configura una vez el package de GHCR como **Public**.
+
+### Docker manual
+
 ```bash
 ./infra/local-test.sh          # conserva el progreso en un volumen Docker
 ./infra/local-test.sh --fresh  # reinicia el laboratorio local desde cero
 # dentro:  mission   ·   mission hint   ·   mission submit VSBX{...}   ·   mission map
 ```
 
-## El día del workshop (VPS Hetzner, Debian/Ubuntu plano)
+## Despliegue en Hetzner
+
+Destino configurado por defecto:
+
+- Web: `https://linux.daxrpm.dev`
+- IPv4: `116.203.68.65`
+- SSH de estaciones: puertos `2201–2215` sobre esa IPv4
+
+Primero crea el registro DNS `A` de `linux.daxrpm.dev` hacia `116.203.68.65`.
+Caddy necesita que los puertos 80 y 443 lleguen al VPS para emitir y renovar TLS.
+Después, en un Debian/Ubuntu limpio:
 
 ```bash
-# 1. sube este repo al VPS (git clone o scp)
-# 2. deja todo listo para 15 asistentes:
+# 1. descarga el proyecto
+git clone https://github.com/daxrpm/linux-course.git
+cd linux-course
+
+# 2. despliega web, HTTPS, API, DB y 15 estaciones
 sudo ./infra/setup-vps.sh 15
+
 # para actualizar contenedores conservando /home de cada usuario:
 sudo ./infra/setup-vps.sh 15 --recreate
-# para reconstruirlos borrando también su progreso:
-sudo ./infra/setup-vps.sh 15 --fresh
-# 3. comprueba que los 15 responden:
+
+# 3. comprueba el despliegue completo y las estaciones:
+sudo vsandbox-workshop status
 ./infra/verify.sh 15
-# 4. reparte las credenciales:
-cat workshop-creds.txt
-# 5. al terminar:
-./infra/teardown.sh --all
+
+# 4. muestra el código corto que compartirás con los asistentes:
+sudo vsandbox-workshop code
 ```
 
-Cada asistente recibe: `ssh operador@IP -p 22XX` + contraseña. Al entrar escribe
-`mission` y arranca.
+`setup-vps.sh` instala el API en `127.0.0.1:8787`, crea el pool y las estaciones, compila
+React y levanta Caddy en Docker. Caddy sirve la SPA, publica `/api/*` bajo el mismo origen
+y obtiene/renueva el certificado TLS automáticamente. Los datos de Caddy viven en volúmenes
+Docker; reiniciar o reconstruir el proxy no pierde los certificados.
+El participante crea un alias y pulsa **Reclamar contenedor**; recibe siempre el mismo
+puerto, contraseña y comando SSH sin intervención del instructor.
+La reserva exige el código corto del evento que aparece al ejecutar setup y en
+`workshop-creds.txt`.
+
+La reserva usa una transacción SQLite `BEGIN IMMEDIATE` y restricciones únicas sobre
+alias, participante y puerto. El servicio no tiene acceso al socket Docker. Las claves
+SSH se derivan mediante HMAC y no se guardan en la base.
+`--fresh` inicia una cohorte nueva: libera alias/asignaciones y borra el progreso central,
+además de recrear los volúmenes de las estaciones.
+
+### Operación diaria
+
+```bash
+sudo vsandbox-workshop start                 # inicia todo sin perder estado
+sudo vsandbox-workshop stop                  # detiene todo sin borrar estado
+sudo vsandbox-workshop restart
+sudo vsandbox-workshop status
+sudo vsandbox-workshop logs web              # Caddy/web
+sudo vsandbox-workshop logs api              # control plane
+sudo vsandbox-workshop logs estacion-03
+
+# Libera todos los puertos SSH y limpia los homes de las estaciones.
+# Conserva alias, flags y leaderboard web.
+sudo vsandbox-workshop reset-assignments
+
+# Nueva cohorte: limpia homes, asignaciones, alias y ranking; rota el código.
+sudo vsandbox-workshop reset-workshop
+```
+
+El borrado de asignaciones también recrea los volúmenes: nunca se entrega a un nuevo
+participante el home persistente de otra persona.
 
 ## Seguridad / robustez
 
@@ -92,13 +161,38 @@ Cada asistente recibe: `ssh operador@IP -p 22XX` + contraseña. Al entrar escrib
   logran es dentro del contenedor; el VPS anfitrión nunca se toca.
 - Un volumen `/home/operador` por asistente conserva sus archivos y progreso aunque se
   reconstruya el contenedor. `--fresh` es la única ruta que lo elimina.
-- Límites por contenedor: `--memory=256m`, `--cpus=.75`, `--pids-limit=200`, tmpfs
+- Límites por contenedor: `--memory=192m`, reserva suave de `64m`, `--cpus=.35`,
+  `--pids-limit=200`, tmpfs
   restringidos para `/tmp` y `/run`,
   `--cap-drop=ALL` + solo las caps mínimas para sshd/sudo.
-- Host: `ufw` (solo 22 + rango de puertos) y `fail2ban`.
+- Host: `ufw` (22, 80, 443 + rango de puertos) y `fail2ban`.
 - SSH: sin login de root, solo el usuario `operador`.
 - `setup-vps.sh` es **idempotente** (reusa contenedores y contraseñas entre corridas) y
   `verify.sh` confirma el estado antes de empezar.
+
+## Capacidad del CX23
+
+El CX23 tiene 2 vCPU compartidas, 4 GB de RAM y 40 GB de disco. La estación ampliada
+midió aproximadamente **4.2 MiB de RAM en reposo** con sshd e implantes y la imagen es
+de aproximadamente **200 MB**; sus capas se comparten entre todos los contenedores.
+
+- **Recomendado:** 15 estaciones simultáneas.
+- **Admisible con monitoreo:** 18–20 para comandos interactivos ligeros.
+- **No prometería más de 20** en este plan: con 20 límites duros de 192 MB ya se podría
+  consumir 3.84 GB y dejar sin margen al host, aunque el uso normal sea mucho menor.
+
+Antes del evento ejecuta `docker stats` durante un ensayo. Para 25–30 participantes,
+usa al menos 4 vCPU/8 GB o reparte el pool entre dos VPS.
+
+## Datos y recuperación
+
+- DB: `/var/lib/vsandbox-control/control.db` (SQLite WAL, `synchronous=FULL`).
+- Secreto de asignación: `/etc/vsandbox-control.env` (`root:root`, modo `0600`).
+- Servicio: `systemctl status vsandbox-control`.
+- Configuración del workshop: `/etc/vsandbox-workshop.env` (`root:root`, modo `0600`).
+- Proxy: contenedor `vsandbox-web`; TLS en `vsandbox-caddy-data`.
+- Respaldar ambos archivos; sin el secreto no se pueden reconstruir las mismas claves.
+- El token comunitario queda en el navegador. Si se recarga, conserva alias y estación.
 
 ## Las flags (para ti, no para los asistentes)
 
