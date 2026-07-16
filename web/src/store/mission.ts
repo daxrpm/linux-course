@@ -22,10 +22,16 @@ interface MissionState {
 
 const TOTAL = levels.length;
 
+function initialPhase(): Phase {
+  if (typeof window === "undefined") return "boot";
+  const p = new URLSearchParams(window.location.search).get("phase");
+  return p === "landing" || p === "mission" || p === "victory" ? p : "boot";
+}
+
 export const useMission = create<MissionState>()(
   persist(
     (set, get) => ({
-      phase: "boot",
+      phase: initialPhase(),
       current: 0,
       completed: [],
       hintsUsed: {},

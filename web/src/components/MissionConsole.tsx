@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMission, levels } from "../store/mission";
-import Typewriter from "./Typewriter";
+import { levelBeats } from "../data/story";
+import { BeatLine, TuxMini } from "./TuxStory";
 
 export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) => void }) {
   const { current, hintsUsed, useHint, isDone, goTo } = useMission();
@@ -31,10 +32,15 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
-        {/* historia */}
-        <p key={`story-${current}`} className="text-sm leading-relaxed text-ink/90">
-          <Typewriter text={level.story} speed={9} />
-        </p>
+        {/* diálogo en personaje (Tux + SANDBOX) */}
+        <div key={`beats-${current}`} className="flex gap-3">
+          <TuxMini className="mt-0.5 shrink-0 opacity-90" />
+          <div className="min-w-0 flex-1 space-y-2.5">
+            {(levelBeats[current] ?? []).map((b, i) => (
+              <BeatLine key={i} beat={b} />
+            ))}
+          </div>
+        </div>
 
         {/* objetivo */}
         <div className="panel-tight corner relative p-4">

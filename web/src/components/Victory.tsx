@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { outro } from "../data/levels.generated";
+import { outroBeats } from "../data/story";
 import { useMission } from "../store/mission";
+import { TuxArt, BeatLine } from "./TuxStory";
 
 const SKILLS = [
   "Navegar el sistema de archivos",
@@ -34,7 +35,14 @@ export default function Victory() {
         <h1 className="font-display text-4xl font-bold tracking-tight text-inkbright sm:text-6xl">
           <span className="text-glow-green text-green">Estación</span> recuperada
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-inkdim sm:text-lg">{outro}</p>
+        <div className="mt-8 flex justify-center">
+          <TuxArt />
+        </div>
+        <div className="mx-auto mt-8 max-w-2xl space-y-3 text-left">
+          {outroBeats.map((b, i) => (
+            <BeatLine key={i} beat={b} />
+          ))}
+        </div>
       </motion.div>
 
       <motion.div
