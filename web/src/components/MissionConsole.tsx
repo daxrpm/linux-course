@@ -20,9 +20,9 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
     <div className="panel flex h-full min-h-0 flex-col overflow-hidden">
       {/* cabecera del nivel */}
       <div className="relative border-b border-edge bg-deep/40 px-5 py-4">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber/50 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-green/50 to-transparent" />
         <div className="flex items-center justify-between">
-          <span className="kicker text-amber">
+          <span className="kicker text-green">
             Nivel {String(current).padStart(2, "0")} // {level.codename}
           </span>
           <StatusBadge done={done} />
@@ -62,7 +62,7 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
           <div className="mb-2 flex items-center justify-between">
             <div className="kicker text-inkdim">Pistas</div>
             {usedHints < level.hints.length && (
-              <button onClick={() => useHint(current)} className="font-mono text-xs text-amber hover:text-amber-soft">
+              <button onClick={() => useHint(current)} className="font-mono text-xs text-green hover:text-green-soft">
                 + pedir pista ({usedHints}/{level.hints.length})
               </button>
             )}
@@ -74,9 +74,9 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
                   key={i}
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
-                  className="flex gap-2 rounded-lg border border-amber/20 bg-amber/5 px-3 py-2 font-mono text-xs text-amber-soft"
+                  className="flex gap-2 rounded-lg border border-green/20 bg-green/5 px-3 py-2 font-mono text-xs text-green-soft"
                 >
-                  <span className="text-amber">💡</span>
+                  <span className="text-green">💡</span>
                   <span>{h}</span>
                 </motion.div>
               ))}
@@ -109,9 +109,9 @@ export default function MissionConsole({ onSubmit }: { onSubmit: (flag: string) 
                 onKeyDown={(e) => e.key === "Enter" && send()}
                 placeholder="VSBX{...}"
                 spellCheck={false}
-                className="flex-1 rounded-lg border border-edge2 bg-panel2/60 px-3 py-2 font-mono text-sm text-inkbright placeholder:text-inkdim/50 focus:border-amber/60 focus:outline-none focus:ring-2 focus:ring-amber/30"
+                className="flex-1 rounded-lg border border-edge2 bg-panel2/60 px-3 py-2 font-mono text-sm text-inkbright placeholder:text-inkdim/50 focus:border-green/60 focus:outline-none focus:ring-2 focus:ring-green/30"
               />
-              <button onClick={send} className="btn-amber text-xs">
+              <button onClick={send} className="btn-green text-xs">
                 Enviar
               </button>
             </div>
@@ -131,7 +131,7 @@ function StatusBadge({ done }: { done: boolean }) {
       completado
     </span>
   ) : (
-    <span className="rounded-full border border-amber/30 bg-amber/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-amber">
+    <span className="rounded-full border border-green/30 bg-green/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-green">
       en curso
     </span>
   );

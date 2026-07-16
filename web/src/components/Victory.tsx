@@ -32,7 +32,7 @@ export default function Victory() {
       >
         <div className="kicker mb-4 text-phosphor">Misión completada</div>
         <h1 className="font-display text-4xl font-bold tracking-tight text-inkbright sm:text-6xl">
-          <span className="text-glow-amber text-amber">Estación</span> recuperada
+          <span className="text-glow-green text-green">Estación</span> recuperada
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-inkdim sm:text-lg">{outro}</p>
       </motion.div>
@@ -55,7 +55,7 @@ export default function Victory() {
           </ul>
         </div>
         <div className="panel corner p-6">
-          <div className="kicker mb-4 text-amber">Tu siguiente misión</div>
+          <div className="kicker mb-4 text-green">Tu siguiente misión</div>
           <div className="space-y-4">
             {NEXT.map((n) => (
               <div key={n.t}>
@@ -76,13 +76,13 @@ export default function Victory() {
             reset();
             setPhase("landing");
           }}
-          className="btn-amber"
+          className="btn-green"
         >
           Jugar de nuevo
         </button>
       </div>
 
-      <p className="mt-10 text-center font-mono text-sm text-amber/80">Think like a root. 🚀</p>
+      <p className="mt-10 text-center font-mono text-sm text-green/80">Think like a root. 🚀</p>
     </div>
   );
 }
@@ -94,7 +94,7 @@ function Burst() {
       {dots.map((_, i) => {
         const angle = (i / dots.length) * Math.PI * 2;
         const dist = 120 + (i % 5) * 26;
-        const color = i % 2 ? "#f5a524" : "#39b6f0";
+        const color = i % 2 ? "#35e07f" : "#2fe0cf";
         return (
           <motion.span
             key={i}

@@ -43,7 +43,7 @@ export default function Typewriter({ text, speed = 18, startDelay = 0, className
   return (
     <span className={className}>
       {text.slice(0, n)}
-      {cursor && n < text.length && <span className="animate-blink text-amber">▋</span>}
+      {cursor && n < text.length && <span className="animate-blink text-green">▋</span>}
     </span>
   );
 }

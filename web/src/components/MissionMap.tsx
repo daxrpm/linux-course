@@ -21,7 +21,7 @@ export default function MissionMap({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-edge px-6 py-4">
           <div>
-            <div className="kicker text-amber">Mapa de la misión</div>
+            <div className="kicker text-green">Mapa de la misión</div>
             <div className="mt-0.5 font-mono text-xs text-inkdim">
               {completed.length}/{levels.length} niveles recuperados
             </div>
@@ -46,7 +46,7 @@ export default function MissionMap({ onClose }: { onClose: () => void }) {
                 }}
                 className={[
                   "mb-2 flex w-full items-center gap-4 rounded-xl border px-4 py-3 text-left transition-all",
-                  isCur ? "border-amber/50 bg-amber/5" : "border-edge bg-panel2/30 hover:border-edge2",
+                  isCur ? "border-green/50 bg-green/5" : "border-edge bg-panel2/30 hover:border-edge2",
                   !unlocked && "cursor-not-allowed opacity-40",
                 ].filter(Boolean).join(" ")}
               >
@@ -59,10 +59,10 @@ export default function MissionMap({ onClose }: { onClose: () => void }) {
                   {done ? "✓" : unlocked ? String(l.id).padStart(2, "0") : "🔒"}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="font-mono text-xs uppercase tracking-widest text-amber/80">{l.codename}</div>
+                  <div className="font-mono text-xs uppercase tracking-widest text-green/80">{l.codename}</div>
                   <div className="truncate text-sm text-inkbright">{l.title}</div>
                 </div>
-                {isCur && <span className="font-mono text-[10px] uppercase tracking-widest text-amber">actual</span>}
+                {isCur && <span className="font-mono text-[10px] uppercase tracking-widest text-green">actual</span>}
               </button>
             );
           })}
