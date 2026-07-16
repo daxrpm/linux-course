@@ -15,10 +15,11 @@ export default function MissionScreen() {
   const linesRef = useRef<any[] | null>(null);
 
   const handleSubmit = useCallback(
-    (flag: string) => {
+    (flag: string): boolean => {
       const ok = submit(current, flag);
       setToast({ ok, key: Date.now() });
       window.setTimeout(() => setToast(null), 2400);
+      return ok;
     },
     [current, submit],
   );
@@ -27,7 +28,7 @@ export default function MissionScreen() {
     <div className="relative z-10 flex min-h-[100dvh] flex-col">
       <HUDBar onOpenMap={() => setMapOpen(true)} />
 
-      <main className="mx-auto grid w-full max-w-[1400px] flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:px-6 lg:h-[calc(100dvh-61px)] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+      <main className="mx-auto grid w-full max-w-[1500px] flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:px-6 lg:h-[calc(100dvh-61px)] lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.25fr)]">
         <div className="min-h-[420px] lg:h-full lg:min-h-0">
           <MissionConsole onSubmit={handleSubmit} />
         </div>

@@ -1,11 +1,10 @@
 import { motion } from "framer-motion";
 import { mission, levels } from "../data/levels.generated";
 import { useMission } from "../store/mission";
-import OrbitGraphic from "./OrbitGraphic";
 
 const fade = {
-  hidden: { opacity: 0, y: 16 },
-  show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.15 + i * 0.08, duration: 0.5 } }),
+  hidden: { opacity: 0, y: 18 },
+  show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.15 + i * 0.09, duration: 0.55 } }),
 };
 
 export default function Landing() {
@@ -19,14 +18,26 @@ export default function Landing() {
   };
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-5 py-16 sm:px-8">
-      <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-        {/* ── columna texto ── */}
-        <div>
-          <motion.div variants={fade} custom={0} initial="hidden" animate="show" className="mb-5 flex items-center gap-3">
-            <span className="h-2 w-2 animate-pulseGlow rounded-full bg-amber" />
-            <span className="kicker text-amber">V-Sandbox · Workshop Linux</span>
-            <span className="hidden h-px w-16 bg-gradient-to-r from-amber/60 to-transparent sm:block" />
+    <div className="relative flex min-h-[100dvh] flex-col">
+      {/* barra superior */}
+      <div className="flex items-center justify-between px-5 py-5 sm:px-10">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-7 w-7 place-items-center rounded-md border border-green/40 bg-green/10 font-mono text-xs font-bold text-green">
+            V
+          </span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.28em] text-inkdim">V-Sandbox</span>
+        </div>
+        <span className="font-mono text-[11px] uppercase tracking-[0.28em] text-inkdim/70">
+          Workshop Linux · OPS-01
+        </span>
+      </div>
+
+      {/* héroe */}
+      <div className="flex flex-1 items-center px-5 sm:px-10">
+        <div className="max-w-2xl">
+          <motion.div variants={fade} custom={0} initial="hidden" animate="show" className="mb-6 flex items-center gap-3">
+            <span className="h-2 w-2 animate-pulseGlow rounded-full bg-green" />
+            <span className="kicker text-green">Operación de recuperación</span>
           </motion.div>
 
           <motion.h1
@@ -34,12 +45,11 @@ export default function Landing() {
             custom={1}
             initial="hidden"
             animate="show"
-            className="font-display text-4xl font-bold leading-[1.05] tracking-tight text-inkbright sm:text-6xl"
+            className="font-display text-5xl font-bold leading-[0.98] tracking-tight text-inkbright sm:text-7xl"
           >
             Recupera la
             <br />
-            <span className="text-glow-amber text-amber">estación</span> desde
-            <br className="hidden sm:block" /> la terminal.
+            <span className="text-glow-green text-green">estación.</span>
           </motion.h1>
 
           <motion.p
@@ -47,13 +57,13 @@ export default function Landing() {
             custom={2}
             initial="hidden"
             animate="show"
-            className="mt-6 max-w-xl text-base leading-relaxed text-inkdim sm:text-lg"
+            className="mt-6 max-w-xl text-base leading-relaxed text-ink/80 sm:text-lg"
           >
             {mission.intro}
           </motion.p>
 
-          <motion.div variants={fade} custom={3} initial="hidden" animate="show" className="mt-8 flex flex-wrap items-center gap-3">
-            <button onClick={begin} className="btn-amber group text-base">
+          <motion.div variants={fade} custom={3} initial="hidden" animate="show" className="mt-9 flex flex-wrap items-center gap-3">
+            <button onClick={begin} className="btn-green group text-base">
               {started ? "Continuar misión" : "Iniciar misión"}
               <span className="transition-transform group-hover:translate-x-1">→</span>
             </button>
@@ -62,62 +72,34 @@ export default function Landing() {
             </button>
             {started && (
               <span className="font-mono text-xs text-inkdim">
-                progreso guardado · <span className="text-phosphor">{pct}%</span>
+                progreso · <span className="text-phosphor">{pct}%</span>
               </span>
             )}
           </motion.div>
-
-          <motion.div
-            variants={fade}
-            custom={4}
-            initial="hidden"
-            animate="show"
-            className="mt-10 flex flex-wrap gap-x-8 gap-y-3 font-mono text-xs text-inkdim"
-          >
-            <Stat k="Niveles" v={`${levels.length}`} />
-            <Stat k="Nivel" v="Principiante" />
-            <Stat k="Duración" v="~45 min" />
-            <Stat k="Requisitos" v="Cero · corre aquí" />
-          </motion.div>
         </div>
-
-        {/* ── columna dossier ── */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1, transition: { delay: 0.35, duration: 0.6 } }}
-          className="panel scanlines corner relative overflow-hidden p-6"
-        >
-          <div className="pointer-events-none absolute inset-0 grid-floor opacity-40" />
-          <div className="relative">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="kicker text-azure">Dossier de misión</span>
-              <span className="font-mono text-[10px] text-inkdim">V-SBX//OPS-01</span>
-            </div>
-
-            <OrbitGraphic />
-
-            <div className="mt-5 space-y-2">
-              {levels.slice(0, 7).map((l, i) => (
-                <div key={l.id} className="flex items-center gap-3 font-mono text-xs">
-                  <span className="w-6 text-right text-inkdim">{String(i).padStart(2, "0")}</span>
-                  <span className="h-1 w-1 rounded-full bg-edge2" />
-                  <span className="text-ink">{l.codename}</span>
-                  <span className="ml-auto text-inkdim">{l.title}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
       </div>
-    </div>
-  );
-}
 
-function Stat({ k, v }: { k: string; v: string }) {
-  return (
-    <div>
-      <div className="text-[10px] uppercase tracking-widest text-inkdim/70">{k}</div>
-      <div className="text-sm text-ink">{v}</div>
+      {/* readout inferior de niveles */}
+      <motion.div
+        variants={fade}
+        custom={5}
+        initial="hidden"
+        animate="show"
+        className="border-t border-edge/60 bg-void/40 px-5 py-4 backdrop-blur-sm sm:px-10"
+      >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]">
+          <span className="uppercase tracking-widest text-inkdim/60">Módulos:</span>
+          {levels.map((l) => {
+            const done = completed.includes(l.id);
+            return (
+              <span key={l.id} className="flex items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 rounded-full ${done ? "bg-green" : "bg-edge2"}`} />
+                <span className={done ? "text-ink" : "text-inkdim/70"}>{l.codename}</span>
+              </span>
+            );
+          })}
+        </div>
+      </motion.div>
     </div>
   );
 }
