@@ -9,11 +9,15 @@ PROGRESS_FILE="${STATE_DIR}/progress"
 HINTS_FILE="${STATE_DIR}/hints"
 
 # ---- colores (degradan a nada si no hay TTY/color) -------------------------
+# Paleta verde de V-Sandbox (verde GitHub). Sin ámbar: verde primario + teal.
 if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && [[ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]]; then
-  AMBER=$'\e[38;5;214m'; BLUE=$'\e[38;5;39m'; DIM=$'\e[2m'; BOLD=$'\e[1m'
-  GREEN=$'\e[38;5;42m'; RED=$'\e[38;5;203m'; RESET=$'\e[0m'
+  GREEN=$'\e[38;5;41m'; LIME=$'\e[38;5;83m'; TEAL=$'\e[38;5;43m'
+  BLUE=$'\e[38;5;43m'; DIM=$'\e[2m'; BOLD=$'\e[1m'
+  RED=$'\e[38;5;203m'; RESET=$'\e[0m'
+  # 'AMBER' se conserva como alias del verde primario para no tocar todo el guion.
+  AMBER="$GREEN"
 else
-  AMBER=""; BLUE=""; DIM=""; BOLD=""; GREEN=""; RED=""; RESET=""
+  AMBER=""; LIME=""; TEAL=""; BLUE=""; DIM=""; BOLD=""; GREEN=""; RED=""; RESET=""
 fi
 
 die() { echo "${RED}error:${RESET} $*" >&2; exit 1; }
@@ -50,8 +54,9 @@ banner() {
 
 show_level() {
   local i="$1"
+  local act; act=$(lv "$i" act); [[ "$act" == "null" || -z "$act" ]] && act=1
   echo
-  echo "${AMBER}${BOLD}  NIVEL $(printf '%02d' "$i") // $(lv "$i" codename)${RESET}"
+  echo "${GREEN}${BOLD}  ACTO ${act} · NIVEL $(printf '%02d' "$i") // $(lv "$i" codename)${RESET}"
   echo "${BOLD}  $(lv "$i" title)${RESET}"
   echo
   lv "$i" story | fold -s -w 60 | sed 's/^/  /'
@@ -118,12 +123,18 @@ cmd_submit() {
 }
 
 cmd_map() {
-  local cur; cur=$(progress); local i
+  local cur; cur=$(progress); local i last_act=""
   banner "$cur"
   for ((i=0;i<TOTAL;i++)); do
-    local mark col
+    local mark col act
+    act=$(lv "$i" act); [[ "$act" == "null" || -z "$act" ]] && act=1
+    if [[ "$act" != "$last_act" ]]; then
+      local aname; aname=$(jq -r --argjson a "$act" '(.acts // [] | map(select(.id==$a)) | .[0].codename) // ""' "$LEVELS_FILE")
+      echo "  ${TEAL}${BOLD}── ACTO ${act}${aname:+ · $aname} ──${RESET}"
+      last_act="$act"
+    fi
     if   ((i<cur));  then mark="✓"; col="$GREEN"
-    elif ((i==cur)); then mark="▸"; col="$AMBER"
+    elif ((i==cur)); then mark="▸"; col="$LIME"
     else                  mark="·"; col="$DIM"; fi
     echo "  ${col}${mark} Nivel $(printf '%02d' "$i")  $(lv "$i" codename)${RESET}${DIM} — $(lv "$i" title)${RESET}"
   done
