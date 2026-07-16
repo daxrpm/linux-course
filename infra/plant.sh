@@ -9,6 +9,7 @@ HOME_DIR="/home/${USER_NAME}"
 
 flag() { jq -r --argjson i "$1" '.levels[$i].flag' "$LEVELS_FILE"; }
 F0=$(flag 0); F1=$(flag 1); F2=$(flag 2); F3=$(flag 3); F5=$(flag 5); F6=$(flag 6)
+F7=$(flag 7); F8=$(flag 8); F9=$(flag 9); F10=$(flag 10); F11=$(flag 11); F12=$(flag 12)
 ATTACKER_IP="10.13.37.66"   # la IP que el operador debe descubrir en el nivel PIPES
 
 echo "[plant] construyendo la estación para el usuario '${USER_NAME}'..."
@@ -113,15 +114,114 @@ EOF
 chmod 750 /opt/estacion/bin/recuperar-root
 chown root:root /opt/estacion/bin/recuperar-root
 
-# el operador puede ejecutar SOLO ese comando como root, sin contraseña
-echo "${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/recuperar-root" > /etc/sudoers.d/mission
+# ============================================================================
+#  ACTO II — "Caza al Intruso"
+# ============================================================================
+
+# ── Nivel 7: proceso intruso. El binario 'minero-x' corre en segundo plano
+#    (lo lanza entrypoint) y, al recibir kill, deja un rastro con la flag. ─────
+cat > /opt/estacion/bin/minero-x <<EOF
+#!/usr/bin/env bash
+# implante simulado del intruso 10.13.37.66 — este es el proceso a cazar (nivel 7).
+# al recibir una señal de terminación deja su rastro con la flag en el home.
+trap 'printf "Proceso \$\$ (minero-x) terminado.\nEl intruso dejo de consumir CPU. Rastro recuperado:\n\n    ${F7}\n" > "\$HOME/proceso-eliminado.txt"; exit 0' TERM INT
+while true; do sleep 3; done
+EOF
+chmod 755 /opt/estacion/bin/minero-x
+chown "${USER_NAME}:${USER_NAME}" /opt/estacion/bin/minero-x
+
+# ── Nivel 8: baliza. Un servicio HTTP mínimo en 127.0.0.1:4444 (lo levanta
+#    entrypoint con ncat) devuelve el beacon con la flag. ─────────────────────
+mkdir -p /opt/estacion/comms
+printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n%s\n' \
+"── BALIZA V-SANDBOX · canal encubierto ──
+estado: ACTIVA — exfiltrando telemetria a 10.13.37.66
+operador: si estas leyendo esto, encontraste mi puerto.
+beacon: ${F8}" > /opt/estacion/comms/.beacon-http
+
+# ── Nivel 9: persistencia por cron con la carga útil en base64 ──────────────
+PAYLOAD=$(printf '%s\n' \
+  "# implante de persistencia del intruso 10.13.37.66" \
+  "# si estas leyendo esto, decodificaste mi refuerzo. bien jugado, operador." \
+  "# ${F9}" \
+  "nohup /opt/estacion/bin/minero-x >/dev/null 2>&1 &" | base64 -w0)
+cat > /etc/cron.d/refuerzo <<EOF
+# refuerzo automatico de sesion — generado por el sistema (NO TOCAR)
+SHELL=/bin/bash
+*/5 * * * * ${USER_NAME} echo ${PAYLOAD} | base64 -d | bash
+EOF
+chmod 644 /etc/cron.d/refuerzo
+
+# ── Nivel 10: botín forense. Solo una evidencia coincide con su hash. ────────
+BOTIN_TMP="$(mktemp -d)"
+echo "Registro de temperatura del reactor. Valores nominales. Sin relevancia forense." > "${BOTIN_TMP}/evidencia-01.txt"
+printf 'Evidencia asegurada. Cadena de custodia intacta.\nDentro del botin, la unica pieza no manipulada.\n%s\n' "${F10}" > "${BOTIN_TMP}/evidencia-02.txt"
+echo "Inventario de consumibles de la sala de control. Cafe: agotado. Sin relevancia." > "${BOTIN_TMP}/evidencia-03.txt"
+{
+  BOGUS="0000000000000000000000000000000000000000000000000000000000000000"
+  echo "${BOGUS}  evidencia-01.txt"
+  echo "$(sha256sum "${BOTIN_TMP}/evidencia-02.txt" | cut -d' ' -f1)  evidencia-02.txt"
+  echo "${BOGUS}  evidencia-03.txt"
+  echo
+  echo "# El archivo cuyo hash real coincida con esta linea es el autentico."
+} > "${BOTIN_TMP}/manifiesto.sha256"
+mkdir -p /var/tmp
+tar -czf /var/tmp/botin.tar.gz -C "${BOTIN_TMP}" evidencia-01.txt evidencia-02.txt evidencia-03.txt manifiesto.sha256
+rm -rf "${BOTIN_TMP}"
+chmod 644 /var/tmp/botin.tar.gz
+
+# ── Nivel 11: mensaje saboteado (minúsculas + guiones) a restaurar con tr ───
+cat > /opt/estacion/comms/auxilio.txt <<'EOF'
+[TRANSMISIÓN INTERCEPTADA · descifrado de caja invertido]
+vsbx{mensaje-restaurado}
+[fin de transmisión — restaura mayúsculas y guiones para leer el original]
+EOF
+
+# ── Nivel 12: verificador del blindaje (solo da la flag si todo está limpio) ─
+cat > /opt/estacion/bin/verificar-parche <<EOF
+#!/usr/bin/env bash
+op_home="${HOME_DIR}"
+killed=1; pgrep -f 'minero-x' >/dev/null 2>&1 && killed=0
+cron_gone=1; [[ -e /etc/cron.d/refuerzo ]] && cron_gone=0
+patched=0; grep -q 'blindaje=activo' "\${op_home}/parche.conf" 2>/dev/null && patched=1
+mark() { if [[ "\$1" -eq 1 ]]; then printf '    [OK] %s\n' "\$2"; else printf '    [!!] %s\n' "\$2"; fi; }
+echo
+echo "  ▶ VERIFICADOR DE BLINDAJE — Operación V-Sandbox"
+if [[ "\$killed" -eq 1 && "\$cron_gone" -eq 1 && "\$patched" -eq 1 ]]; then
+  mark 1 "proceso intruso neutralizado"
+  mark 1 "persistencia (cron) erradicada"
+  mark 1 "parche de blindaje aplicado"
+  echo
+  echo "  ██████  ESTACIÓN BLINDADA  ██████"
+  echo "  Flag final:  ${F12}"
+  echo "${F12}" > /root/flag_blindaje.txt
+else
+  mark "\$killed"    "proceso intruso neutralizado  (nivel 7: ps aux -> kill)"
+  mark "\$cron_gone" "persistencia (cron) erradicada  (nivel 9: rm /etc/cron.d/refuerzo)"
+  mark "\$patched"   "parche escrito  (echo 'blindaje=activo' > ~/parche.conf)"
+  echo
+  echo "  Aún falta neutralizar algo. Revisa los pasos con [!!] y vuelve a verificar."
+fi
+echo
+EOF
+chmod 750 /opt/estacion/bin/verificar-parche
+chown root:root /opt/estacion/bin/verificar-parche
+
+# el operador puede ejecutar SOLO estos comandos como root, sin contraseña
+cat > /etc/sudoers.d/mission <<EOF
+${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/recuperar-root
+${USER_NAME} ALL=(root) NOPASSWD: /opt/estacion/bin/verificar-parche
+EOF
 chmod 440 /etc/sudoers.d/mission
 visudo -cf /etc/sudoers.d/mission >/dev/null
 
 # ── propiedad y permisos finales ────────────────────────────────────────────
 chown -R "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.bienvenida" "${HOME_DIR}/recuperar.sh"
-chown -R root:root /opt/estacion
-chmod -R a+rX /opt/estacion
-chmod 750 /opt/estacion/bin
+chown root:root /opt/estacion/bin/recuperar-root /opt/estacion/bin/verificar-parche
+# /opt/estacion es de root y legible; el binario del intruso lo posee el operador
+chown "${USER_NAME}:${USER_NAME}" /opt/estacion/bin/minero-x
+chmod -R a+rX /opt/estacion/bitacora /opt/estacion/logs /opt/estacion/deposito /opt/estacion/comms
+chmod 755 /opt/estacion/bin
+chmod 644 /opt/estacion/comms/.beacon-http
 
-echo "[plant] estación lista."
+echo "[plant] estación lista (Acto I + Acto II)."

@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       bash coreutils grep sed gawk findutils less procps iproute2 \
       nano vim-tiny tree ncurses-bin ca-certificates \
       jq ripgrep bat fd-find htop \
+      curl ncat tar gzip \
       openssh-server sudo \
     && rm -rf /var/lib/apt/lists/* \
     # nombres "modernos" esperados: bat y fd (en Debian vienen como batcat/fdfind)
