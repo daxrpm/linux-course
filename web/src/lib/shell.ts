@@ -88,7 +88,16 @@ export class Shell {
     if (firstTok === "cd") return { output: this.cmd_cd(tokenize(raw).slice(1)) };
     if (firstTok === "mission") return this.cmd_mission(tokenize(raw).slice(1));
 
-    const stages = splitPipes(raw);
+    // redirección al final:  ... > archivo   |   ... >> archivo
+    let work = raw;
+    let redirect: { append: boolean; path: string } | null = null;
+    const rd = work.match(/\s(>>?)\s*(\S+)\s*$/);
+    if (rd) {
+      redirect = { append: rd[1] === ">>", path: rd[2] };
+      work = work.slice(0, rd.index);
+    }
+
+    const stages = splitPipes(work);
     let stdin = "";
     let output = "";
     for (let i = 0; i < stages.length; i++) {
@@ -97,6 +106,13 @@ export class Shell {
       const res = this.run(toks[0], toks.slice(1), stdin);
       stdin = res;
       output = res;
+    }
+
+    if (redirect) {
+      const abs = normalize(this.cwd, redirect.path);
+      const prev = redirect.append ? (this.fs.get(abs)?.type === "file" ? (this.fs.get(abs) as any).content + "\n" : "") : "";
+      const err = this.fs.writeFile(abs, prev + output);
+      return { output: err ? `bash: ${redirect.path}: ${err}` : "" };
     }
     return { output };
   }
@@ -123,6 +139,17 @@ export class Shell {
       case "chmod": return this.cmd_chmod(args);
       case "sudo": return this.cmd_sudo(args);
       case "tree": return this.cmd_tree(args);
+      case "mkdir": return this.cmd_mkdir(args);
+      case "touch": return this.cmd_touch(args);
+      case "rm": return this.cmd_rm(args);
+      case "cp": return this.cmd_cpmv(args, false);
+      case "mv": return this.cmd_cpmv(args, true);
+      case "uname": return args.includes("-a") ? "Linux estacion 6.1.0-vsbx x86_64 GNU/Linux" : "Linux";
+      case "date": return "mié jul 16 06:00:00 UTC 2026";
+      case "env": case "printenv": return "USER=operador\nHOME=/home/operador\nSHELL=/bin/bash\nPWD=" + this.cwd + "\nPATH=/usr/local/bin:/usr/bin:/bin";
+      case "export": case "unset": case ":": return "";
+      case "which": return args[0] && COMMANDS.includes(args[0]) ? `/usr/bin/${args[0]}` : `which: no se encontró ${args[0] ?? ""}`;
+      case "exit": case "logout": return "Sigues en la estación (esto es una simulación). Cierra la pestaña para salir.";
       case "help": return this.cmd_help();
       case "man": return `Sin páginas man en la estación. Prueba: ${args[0] ?? "<cmd>"} --help  ·  o el moderno: tldr ${args[0] ?? ""}`.trim();
       case "tldr": return `tldr ${args[0] ?? ""}: resumen rápido no disponible offline. Usa la guía de la misión.`;
@@ -418,6 +445,51 @@ export class Shell {
     return node.run ? node.run(this.fs) : "";
   }
 
+  private cmd_mkdir(args: string[]): string {
+    const targets = args.filter((a) => !a.startsWith("-"));
+    if (!targets.length) return "mkdir: falta un operando";
+    const out: string[] = [];
+    for (const t of targets) {
+      const err = this.fs.mkdir(normalize(this.cwd, t));
+      if (err) out.push(`mkdir: no se puede crear el directorio '${t}': ${err}`);
+    }
+    return out.join("\n");
+  }
+
+  private cmd_touch(args: string[]): string {
+    const targets = args.filter((a) => !a.startsWith("-"));
+    for (const t of targets) {
+      const abs = normalize(this.cwd, t);
+      if (!this.fs.get(abs)) this.fs.writeFile(abs, "");
+    }
+    return "";
+  }
+
+  private cmd_rm(args: string[]): string {
+    const rec = args.some((a) => a.startsWith("-") && (a.includes("r") || a.includes("R")));
+    const targets = args.filter((a) => !a.startsWith("-"));
+    const out: string[] = [];
+    for (const t of targets) {
+      const err = this.fs.rm(normalize(this.cwd, t), rec);
+      if (err) out.push(`rm: no se puede borrar '${t}': ${err}`);
+    }
+    return out.join("\n");
+  }
+
+  private cmd_cpmv(args: string[], move: boolean): string {
+    const pos = args.filter((a) => !a.startsWith("-"));
+    if (pos.length < 2) return `${move ? "mv" : "cp"}: faltan operandos`;
+    const src = normalize(this.cwd, pos[0]);
+    const node = this.fs.get(src);
+    if (!node || node.type !== "file") return `${move ? "mv" : "cp"}: '${pos[0]}': no es un archivo válido`;
+    let dst = normalize(this.cwd, pos[1]);
+    const dstNode = this.fs.get(dst);
+    if (dstNode && dstNode.type === "dir") dst = dst + "/" + (node.name);
+    this.fs.writeFile(dst, node.content);
+    if (move) this.fs.rm(src, false);
+    return "";
+  }
+
   private cmd_tree(args: string[]): string {
     const start = normalize(this.cwd, args[0] ?? ".");
     const node = this.fs.get(start);
@@ -447,19 +519,51 @@ export class Shell {
     };
   }
 
+  /** Autocompletado para Tab: comandos en la 1ª posición, rutas después. */
+  completions(line: string): string[] {
+    const endsSpace = /\s$/.test(line);
+    const toks = tokenize(line);
+    const isCmd = toks.length === 0 || (toks.length === 1 && !endsSpace);
+    if (isCmd) {
+      const p = endsSpace ? "" : toks[0] ?? "";
+      return COMMANDS.filter((c) => c.startsWith(p)).sort();
+    }
+    const partial = endsSpace ? "" : toks[toks.length - 1] ?? "";
+    const slash = partial.lastIndexOf("/");
+    const dirPart = slash >= 0 ? partial.slice(0, slash + 1) : "";
+    const base = slash >= 0 ? partial.slice(slash + 1) : partial;
+    const node = this.fs.get(normalize(this.cwd, dirPart || "."));
+    if (!node || node.type !== "dir") return [];
+    return Object.keys(node.children)
+      .filter((n) => n.startsWith(base) && (base.startsWith(".") || !n.startsWith(".")))
+      .sort()
+      .map((n) => dirPart + n + (node.children[n].type === "dir" ? "/" : ""));
+  }
+
   private cmd_help(): string {
     return [
-      "Comandos disponibles en la estación:",
+      "Comandos disponibles en la estación (TAB autocompleta):",
       "  navegación : pwd  ls  ls -a  ls -la  cd  tree",
       "  leer       : cat  bat  less  head  tail  (tail -n 5)",
       "  buscar     : grep  grep -r  rg  find  fd",
-      "  procesar   : | (pipe)  sort  uniq -c  wc -l  awk '{print $NF}'",
+      "  procesar   : | (pipe)  sort  uniq -c  wc -l  awk '{print $NF}'  > archivo",
+      "  archivos   : mkdir  touch  rm  cp  mv  echo texto > archivo",
       "  permisos   : ls -l  chmod +x  ./archivo",
       "  privilegios: sudo -l  sudo <comando>",
-      "  misión     : mission submit VSBX{...}   ·   clear   ·   help",
+      "  sistema    : whoami  id  uname -a  date  env",
+      "  misión     : mission · mission hint · mission map · mission submit VSBX{...}",
+      "  utilidades : clear  help  history  (↑/↓ historial · Ctrl+L limpiar)",
     ].join("\n");
   }
 }
+
+export const COMMANDS = [
+  "pwd", "whoami", "id", "hostname", "uname", "date", "env", "printenv", "which", "echo",
+  "ls", "cd", "tree", "cat", "bat", "less", "more", "head", "tail",
+  "grep", "rg", "find", "fd", "sort", "uniq", "wc", "awk",
+  "chmod", "mkdir", "touch", "rm", "cp", "mv", "sudo",
+  "clear", "help", "man", "tldr", "history", "mission", "exit",
+];
 
 function globToRe(glob: string): RegExp {
   const re = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");

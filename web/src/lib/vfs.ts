@@ -66,6 +66,19 @@ export class FileSystem {
     }
     return node;
   }
+  private parentOf(absPath: string): { parent: DirNode | null; name: string } {
+    const segs = absPath.split("/").filter(Boolean);
+    const name = segs.pop() ?? "";
+    let node: FSNode = this.root;
+    for (const s of segs) {
+      if (node.type !== "dir") return { parent: null, name };
+      const next: FSNode | undefined = node.children[s];
+      if (!next) return { parent: null, name };
+      node = next;
+    }
+    return { parent: node.type === "dir" ? node : null, name };
+  }
+
   mkfile(absPath: string, content: string, owner = "root") {
     const segs = absPath.split("/").filter(Boolean);
     const name = segs.pop()!;
@@ -79,6 +92,32 @@ export class FileSystem {
       } else node = n;
     }
     node.children[name] = file(name, content, { owner });
+  }
+
+  writeFile(absPath: string, content: string, owner = "operador"): string | null {
+    const { parent, name } = this.parentOf(absPath);
+    if (!parent) return "no existe el directorio destino";
+    const existing = parent.children[name];
+    if (existing && existing.type === "dir") return "es un directorio";
+    parent.children[name] = file(name, content, { owner, exec: existing?.type === "file" ? existing.exec : false });
+    return null;
+  }
+
+  mkdir(absPath: string): string | null {
+    const { parent, name } = this.parentOf(absPath);
+    if (!parent) return "no existe la ruta padre";
+    if (parent.children[name]) return "el archivo ya existe";
+    parent.children[name] = dir(name);
+    return null;
+  }
+
+  rm(absPath: string, recursive: boolean): string | null {
+    const { parent, name } = this.parentOf(absPath);
+    if (!parent || !parent.children[name]) return "no existe el archivo o el directorio";
+    const node = parent.children[name];
+    if (node.type === "dir" && Object.keys(node.children).length > 0 && !recursive) return "es un directorio";
+    delete parent.children[name];
+    return null;
   }
 }
 
